@@ -36,34 +36,8 @@ jobs:
         with:
           github-token: ${{ github.token }}
 
-      - name: Check Nix is community Nix
-        run: |
-          version=$(nix --version)
-          echo "${version}"
-
-          if [[ "${version}" == *Determinate* ]]; then
-            echo "::error::Determinate Nix was installed"
-            exit 1
-          fi
-
-      - name: Check nix.conf is the action's
-        run: |
-          # Not printed: it contains access-tokens.
-          config=$(nix config show)
-
-          if [[ -e /etc/nix/nix.custom.conf ]] || grep -qiE 'flakehub|determinate' <<<"${config}"; then
-            echo "::error::Nix has settings the action did not write (nix.custom.conf, FlakeHub or Determinate)"
-            exit 1
-          fi
-
-      - name: Check pipe operators are enabled
-        run: |
-          length=$(nix eval --expr '[ 1 2 ] |> builtins.length')
-
-          if [[ "${length}" != 2 ]]; then
-            echo "::error::[ 1 2 ] |> builtins.length gave ${length}, expected 2"
-            exit 1
-          fi
+      - name: Check the installed Nix
+        run: .github/scripts/check-setup-nix.sh
 
       - name: Run a flake from the default cache
         run: nix run "github:NixOS/nixpkgs/0bb2eedc20e4739f29e8045034f2828ad7054f8f#hello"
