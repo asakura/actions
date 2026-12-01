@@ -70,12 +70,12 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends shellcheck shfmt mdformat
-          .github/scripts/install-binary.sh \
-            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
-            "${ACTIONLINT_SHA256}" actionlint actionlint "${RUNNER_TEMP}/bin"
-          .github/scripts/install-binary.sh \
-            "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz" \
-            "${ZIZMOR_SHA256}" zizmor zizmor "${RUNNER_TEMP}/bin"
+          ARCHIVE_URL="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
+            ARCHIVE_SHA256="${ACTIONLINT_SHA256}" ARCHIVE_MEMBER=actionlint INSTALL_NAME=actionlint \
+            BIN_DIR="${RUNNER_TEMP}/bin" .github/scripts/install-binary.sh
+          ARCHIVE_URL="https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz" \
+            ARCHIVE_SHA256="${ZIZMOR_SHA256}" ARCHIVE_MEMBER=zizmor INSTALL_NAME=zizmor \
+            BIN_DIR="${RUNNER_TEMP}/bin" .github/scripts/install-binary.sh
           echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
 
       # Each check keeps its own exit status (the step turns red) and saves
