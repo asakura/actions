@@ -1,0 +1,14 @@
+name: probe caller
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  probe:
+    # actionlint rejects the `$/` self-repository syntax, so use `./`.
+    uses: ./.github/workflows/_probe-callee.yml # zizmor: ignore[self-repository]
+    permissions:
+      contents: read # the called workflow checks out this repository
