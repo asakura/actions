@@ -74,4 +74,5 @@ jobs:
     permissions:
       contents: read # the called workflow checks out the commits to scan and its own scripts
     with:
+      trufflehog: true
       timeout-minutes: 30
