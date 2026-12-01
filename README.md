@@ -61,23 +61,36 @@ It fails on a finding, and also when gitleaks could not finish the scan, for exa
 On push, schedule and manual runs, `full-history` scans every commit of every branch and tag with gitleaks the same way, so a finding that a newer gitleaks rule catches in an old commit fails the run.
 If `trufflehog` is true, it also scans them with trufflehog, which reports only credentials it verified as live, printed the same way without the credential.
 Each scanner runs whenever it was installed, also after the other one failed.
-`full-history` runs only in repositories owned by `asakura`.
+`full-history` and `notify` run only in repositories owned by `asakura`.
 All jobs run on `ubuntu-26.04`.
 gitleaks and trufflehog are release binaries, with their versions and sha256s pinned in the workflow.
 gitleaks reads the scanned repository's `.gitleaks.toml` when it has one, so a false positive can be allowlisted there.
-Each job checks out the repository to scan into `repository` and this repository, at the commit the caller pinned, into `.asakura-actions`, and runs the workflow's scripts from there.
+Each job checks out this repository, at the commit the caller pinned, into `.asakura-actions` and runs the workflow's scripts from there; the scanning jobs check out the repository to scan into `repository`.
+
+`notify` keeps at most one open issue per repository.
+It finds the issue by a hidden marker in its body (`<!-- asakura-actions-secret-scan -->`), authored by `github-actions[bot]`, so renaming the issue or changing `issue-title` does not orphan it.
+It runs only for the default branch, and only when there is something to write:
+
+- When the full-history scan fails, it comments on the open issue, or creates one with `issue-title` if there is none, and closes any further open marker issues as duplicates. The text lists each finding by file, line, commit and rule, never the secret, at most 50 per scanner with the rest in the run log; or it says which scanner failed before finishing.
+- When the scan passes while an issue is open, it comments on every open marker issue that the findings are gone (removed from history, allowlisted, or no longer verified by trufflehog) and closes it as completed. A real exposed secret must already have been rotated. A pass with no open issue posts nothing.
+- A run whose commit is no longer the head of its ref changes nothing.
+- A run of any other ref, such as a manual run on a feature branch, scans but never touches issues.
+- A run that cannot read the open issues from the API fails without touching issues.
+
+Runs of `notify` in one repository run one at a time, and a running one is never cancelled.
 
 Every input is required; there are no defaults.
 
 | Input | Type | Required | Description |
 | ----- | ---- | -------- | ----------- |
 | `trufflehog` | boolean | yes | Whether the full-history scan also runs trufflehog (verified credentials only). |
+| `issue-title` | string | yes | Title of a new failure issue. |
 | `timeout-minutes` | number | yes | Timeout of each job. |
 
 Secrets: none.
 Outputs: none.
 
-Permissions the caller must grant: `contents: read` (the checkouts).
+Permissions the caller must grant: `contents: read` (the checkouts and the head-of-ref check) and `issues: write` (`notify`; `full-history` reads issues with the same grant).
 The check name to require in branch protection is `secret-scan / gitleaks-pr`.
 
 ```yaml
@@ -102,7 +115,9 @@ jobs:
     uses: asakura/actions/.github/workflows/secret-scan.yml@<sha> # vX.Y.Z
     permissions:
       contents: read # the workflow checks out the commits to scan and its own scripts
+      issues: write # the workflow opens, comments on and closes the scan issue
     with:
       trufflehog: true
+      issue-title: Secret scan failed on the default branch history
       timeout-minutes: 30
 ```
