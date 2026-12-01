@@ -58,6 +58,8 @@ steps:
 Reusable workflow `.github/workflows/secret-scan.yml`.
 On pull requests, `gitleaks-pr` runs gitleaks over the commits the pull request adds and prints each finding as a line with its file, line, commit and rule, never the secret.
 It fails on a finding, and also when gitleaks could not finish the scan, for example because git could not read a commit.
+On push, schedule and manual runs, `full-history` scans every commit of every branch and tag with gitleaks the same way, so a finding that a newer gitleaks rule catches in an old commit fails the run.
+`full-history` runs only in repositories owned by `asakura`.
 All jobs run on `ubuntu-26.04`.
 gitleaks is the release binary, with its version and sha256 pinned in the workflow.
 gitleaks reads the scanned repository's `.gitleaks.toml` when it has one, so a false positive can be allowlisted there.
@@ -80,6 +82,11 @@ name: secret-scan
 on:
   pull_request:
     types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 6 * * 1" # weekly, Monday 06:00 UTC
+  workflow_dispatch:
 permissions: {}
 defaults:
   run:
