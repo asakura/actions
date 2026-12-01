@@ -176,12 +176,21 @@ pull request forever.
 
 ## Scripts
 
-- Shell logic for this repository's own workflows lives in
-  `.github/scripts/*.sh`, not inline in YAML: bash, `set -euo pipefail`, and a
-  header comment saying what the script takes and does.
-- Exception: reusable workflows and composite actions inline their logic in
-  `run:` blocks, because `./` inside them resolves to the caller's checkout,
-  not this repository.
+- Shell logic lives in `.github/scripts/*.sh`, not inline in YAML: bash,
+  `set -euo pipefail`, and a header comment saying what the script takes and
+  does. A `run:` block is a single command, a script or a tool with its
+  arguments; a pipe, a redirect, a condition or a loop belongs in a script,
+  including writing the command's output to a file.
+- This covers reusable workflows and composite actions, where `./` resolves to
+  the caller's checkout, not this repository:
+  - a reusable workflow checks out `repository: ${{ job.workflow_repository }}`
+    at `ref: ${{ job.workflow_sha }}` into a subdirectory, after the caller's
+    checkout, and runs the scripts from there;
+  - a composite action runs scripts stored next to its `action.yml` from
+    `${GITHUB_ACTION_PATH}`.
+- actionlint 1.7.12 doesn't know the `job.workflow_*` properties
+  (rhysd/actionlint#707), so each reusable workflow that uses them has a
+  `paths:` entry in `.github/actionlint.yaml` that ignores only that message.
 
 **Why:** shellcheck and shfmt only see files; actionlint and zizmor don't
 analyze what a `run:` block does, so logic inline in YAML (a `curl | bash`, an
