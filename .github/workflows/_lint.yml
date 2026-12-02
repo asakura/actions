@@ -47,14 +47,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/changed-files.sh
 
-      # The check steps are skipped independently, so none is sure to run
-      # first; they all write their output here. It runs whenever any check
-      # can run, and before the install, the only step that can fail between
-      # it and the checks.
-      - name: Create the lint output directory
-        if: ${{ steps.changes.outputs.workflows == 'true' || steps.changes.outputs.scripts == 'true' || steps.changes.outputs.markdown == 'true' }}
-        run: mkdir -p "${RUNNER_TEMP}/lint"
-
       # One step installs every tool whenever any check can run: a single
       # apt-get update is cheaper than one per tool group. The archive has no
       # mdformat plugins (no GFM tables), so tables are formatted as plain
@@ -86,24 +78,24 @@ jobs:
         id: actionlint
         if: ${{ !cancelled() && steps.changes.outputs.workflows == 'true' }}
         env:
+          CHECK_OUTPUT: ${{ runner.temp }}/lint/actionlint.txt
+          CHECK_ANNOTATE: gcc
           SHELLCHECK_OPTS: --enable=all --severity=style
           # gcc-style "file:line:col: error: message [kind]" plus the source
           # snippet: readable in the report, and annotate-gcc.sh parses it.
           ACTIONLINT_FORMAT: '{{range $err := .}}{{$err.Filepath}}:{{$err.Line}}:{{$err.Column}}: error: {{$err.Message}} [{{$err.Kind}}]\n{{$err.Snippet}}\n\n{{end}}'
-        run: |
-          actionlint -no-color -format "${ACTIONLINT_FORMAT}" 2>&1 \
-            | tee "${RUNNER_TEMP}/lint/actionlint.txt" \
-            | .github/scripts/annotate-gcc.sh
+        run: .github/scripts/lint-check.sh actionlint -no-color -format "${ACTIONLINT_FORMAT}"
 
       - name: zizmor
         id: zizmor
         if: ${{ !cancelled() && steps.changes.outputs.workflows == 'true' }}
         env:
+          CHECK_OUTPUT: ${{ runner.temp }}/lint/zizmor.txt
+          CHECK_ANNOTATE: none
           GH_TOKEN: ${{ github.token }}
         run: |
-          zizmor --persona=auditor --format=plain --color=never --render-links=never \
-            --show-audit-urls=always --quiet . 2>&1 \
-            | tee "${RUNNER_TEMP}/lint/zizmor.txt"
+          .github/scripts/lint-check.sh zizmor --persona=auditor --format=plain --color=never \
+            --render-links=never --show-audit-urls=always --quiet .
 
       # zizmor's readable output has no line format to parse, so annotations
       # need a second run in its github format; only when there are findings.
@@ -125,12 +117,11 @@ jobs:
         id: pin_comments
         if: ${{ !cancelled() && steps.changes.outputs.workflows == 'true' }}
         env:
+          CHECK_OUTPUT: ${{ runner.temp }}/lint/pin-comments.txt
+          CHECK_ANNOTATE: gcc
           WRITE_PINS_DIFF: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
           PINS_DIFF: ${{ runner.temp }}/lint/pin-comments.diff
-        run: |
-          .github/scripts/check-pin-comments.sh 2>&1 \
-            | tee "${RUNNER_TEMP}/lint/pin-comments.txt" \
-            | .github/scripts/annotate-gcc.sh
+        run: .github/scripts/lint-check.sh .github/scripts/check-pin-comments.sh
 
       # A pin whose commit differs from the commit of the same action and
       # version anywhere at the merge base, or from another pin of the pull
@@ -140,41 +131,43 @@ jobs:
         id: pin_changes
         if: ${{ !cancelled() && steps.changes.outputs.workflows == 'true' && github.event_name == 'pull_request' }}
         env:
+          CHECK_OUTPUT: ${{ runner.temp }}/lint/pin-changes.txt
+          CHECK_ANNOTATE: gcc
           PR_NUMBER: ${{ github.event.pull_request.number }}
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
-        run: |
-          .github/scripts/check-pin-changes.sh 2>&1 \
-            | tee "${RUNNER_TEMP}/lint/pin-changes.txt" \
-            | .github/scripts/annotate-gcc.sh
+        run: .github/scripts/lint-check.sh .github/scripts/check-pin-changes.sh
 
       # No variable of this repository's scripts, workflows or actions may have
       # a hidden default: every input is required (CLAUDE.md, Scripts).
       - name: shell defaults
         id: defaults
         if: ${{ !cancelled() && steps.changes.outputs.workflows == 'true' }}
-        run: |
-          .github/scripts/check-shell-defaults.sh 2>&1 \
-            | tee "${RUNNER_TEMP}/lint/defaults.txt" \
-            | .github/scripts/annotate-gcc.sh
+        env:
+          CHECK_OUTPUT: ${{ runner.temp }}/lint/defaults.txt
+          CHECK_ANNOTATE: gcc
+        run: .github/scripts/lint-check.sh .github/scripts/check-shell-defaults.sh
 
       - name: shellcheck
         id: shellcheck
         if: ${{ !cancelled() && steps.changes.outputs.scripts == 'true' }}
+        env:
+          CHECK_OUTPUT: ${{ runner.temp }}/lint/shellcheck.txt
+          CHECK_ANNOTATE: gcc
         run: |
-          shellcheck --external-sources --enable=all --severity=style -f gcc \
-            .github/scripts/*.sh .github/scripts/tests/*.sh .github/scripts/tests/lib/*.sh 2>&1 \
-            | tee "${RUNNER_TEMP}/lint/shellcheck.txt" \
-            | .github/scripts/annotate-gcc.sh
+          .github/scripts/lint-check.sh shellcheck --external-sources --enable=all --severity=style -f gcc \
+            .github/scripts/*.sh .github/scripts/tests/*.sh .github/scripts/tests/lib/*.sh
 
       - name: shfmt
         id: shfmt
         if: ${{ !cancelled() && steps.changes.outputs.scripts == 'true' }}
+        env:
+          CHECK_OUTPUT: ${{ runner.temp }}/lint/shfmt.txt
+          CHECK_ANNOTATE: none
         run: |
-          shfmt --simplify --diff --indent 4 --case-indent \
-            .github/scripts/*.sh .github/scripts/tests/*.sh .github/scripts/tests/lib/*.sh 2>&1 \
-            | tee "${RUNNER_TEMP}/lint/shfmt.txt"
+          .github/scripts/lint-check.sh shfmt --simplify --diff --indent 4 --case-indent \
+            .github/scripts/*.sh .github/scripts/tests/*.sh .github/scripts/tests/lib/*.sh
 
       # One file per tested script in tests/; each runs offline, prints one
       # line per check and exits 1 if any failed. All of them run, so the
@@ -182,22 +175,20 @@ jobs:
       - name: script tests
         id: tests
         if: ${{ !cancelled() && steps.changes.outputs.scripts == 'true' }}
-        run: |
-          (
-            status=0
-            for test in .github/scripts/tests/*.sh; do
-              echo "${test}:"
-              "${test}" 2>&1 || status=1
-            done
-            exit "${status}"
-          ) | tee "${RUNNER_TEMP}/lint/tests.txt"
+        env:
+          CHECK_OUTPUT: ${{ runner.temp }}/lint/tests.txt
+          CHECK_ANNOTATE: none
+        run: .github/scripts/lint-check.sh .github/scripts/script-tests.sh
 
       # Prints a unified diff per tracked Markdown file that is not formatted,
       # like shfmt --diff; it has no line format to annotate.
       - name: mdformat
         id: mdformat
         if: ${{ !cancelled() && steps.changes.outputs.markdown == 'true' }}
-        run: .github/scripts/mdformat-diff.sh 2>&1 | tee "${RUNNER_TEMP}/lint/mdformat.txt"
+        env:
+          CHECK_OUTPUT: ${{ runner.temp }}/lint/mdformat.txt
+          CHECK_ANNOTATE: none
+        run: .github/scripts/lint-check.sh .github/scripts/mdformat-diff.sh
 
       # Feeds the report job's condition and its suggestion step: which
       # formatter and pin comment hunks to post as suggested changes and which
