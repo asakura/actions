@@ -7,17 +7,15 @@
 #         has an active lint comment, which a passing run must resolve.
 #   sync  creates, updates or resolves the comment (below).
 # Env (both):
-#   GITHUB_REPOSITORY  owner/name.
 #   PR_NUMBER          pull request number.
 #   GH_TOKEN           token with pull-requests: read (find) or write (sync).
-# Env (find):
-#   GITHUB_OUTPUT      file receiving the output.
 # Env (sync):
 #   HEAD_SHA           head commit the lint run checked.
 #   LINT_RESULT        needs.lint.result of the lint job.
 #   RUN_URL            URL of the workflow run, linked from resolution notes.
 #   REPORT_FILE        markdown report produced by lint-report.sh; read only
 #                      when lint did not pass.
+# Runner: GITHUB_REPOSITORY, GITHUB_OUTPUT (find).
 # Active comments are found by a hidden marker and authored by
 # github-actions[bot] (the legacy unsuffixed marker is matched too).
 # When lint did not pass, the first active comment is updated, or one is

@@ -5,9 +5,8 @@
 # Env:
 #   EVENT_NAME         github.event_name.
 #   PR_NUMBER          pull request number (pull_request only).
-#   GITHUB_REPOSITORY  owner/name (pull_request only).
-#   GITHUB_OUTPUT      file receiving the outputs.
 #   GH_TOKEN           token with pull-requests: read (pull_request only).
+# Runner: GITHUB_REPOSITORY (pull_request only), GITHUB_OUTPUT.
 # Outputs (true/false):
 #   workflows  workflow, action, script or actionlint config files changed:
 #              run actionlint, zizmor and the pin checks on every workflow.

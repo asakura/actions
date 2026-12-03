@@ -5,11 +5,11 @@
 # Usage: check-pin-changes.sh | annotate-gcc.sh
 # Run from the repository root, checked out at the pull request head.
 # Env:
-#   GITHUB_REPOSITORY  owner/name.
 #   PR_NUMBER          pull request number.
 #   BASE_SHA           base branch commit of the pull request event.
 #   HEAD_SHA           head commit of the pull request.
 #   GH_TOKEN           token with contents: read and pull-requests: read.
+# Runner: GITHUB_REPOSITORY.
 # A pin is "uses: ...@<sha> # vX.Y.Z", or an exception: "# <ref>" under the
 # marker line "# pin-comment: no vX.Y.Z tag upstream" directly above it; its
 # "ref" is the version or the <ref> (see pin-lines.sh).
