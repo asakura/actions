@@ -222,8 +222,9 @@ it or cut the feature that makes it hard to follow. In practice:
 - no global variables used as a function's return value;
 - a tool called with different values from several places
   (`install-binary.sh`, `diff-hunks.sh`) takes them as positional arguments,
-  all required, each read with `${N:?usage: …}`, or `${N?usage: …}` when an
-  empty value is valid;
+  all required: it sets `usage` to its usage line, exits 2 with it when `$#`
+  is not the number of arguments it names, then reads each with
+  `${N:?${usage}}`, or `${N?${usage}}` when an empty value is valid;
 - a script that runs one step of one workflow takes its inputs as named
   environment variables, set in the step's `env:`, and structured data as
   JSON read with `jq`;
@@ -233,7 +234,7 @@ it or cut the feature that makes it hard to follow. In practice:
   `# Runner:` line after the `Env:` inputs, for example
   `# Runner: GITHUB_REPOSITORY, GITHUB_OUTPUT.`;
 - every input the caller passes is required (`: "${NAME:?…}"` or
-  `${N:?usage: …}`), with no hidden default. This covers every way to write a
+  `${N:?${usage}}`), with no hidden default. This covers every way to write a
   default: `${NAME:-x}`, `${NAME-x}`, `${NAME:=x}`, `${NAME=x}`, the same on a
   positional parameter (`${1:-x}`), an input documented as "optional", and,
   in test fixtures, a jq `// value` that fills in a field the fixture didn't
@@ -249,7 +250,9 @@ read is where bugs and injections hide. Tests don't fix that: they are more
 code to review, and they only prove the script against what we assumed.
 Environment variables are inherited from the workflow, the job and the shell,
 so `:?` on one shows that a name is set somewhere, not that this call set it; a
-positional argument exists only if the call passed it. A step's own values (a
+positional argument exists only if the call passed it. `$#` rejects a call
+with an argument too many or too few, and `:?` rejects an empty one, which
+`$#` counts. A step's own values (a
 token, step outcomes, workflow inputs) already arrive through `env:`, which
 keeps `${{ }}` out of `run:`. shellcheck at `--enable=all` reports SC2154 (its
 optional check-unassigned-uppercase) on an environment variable used without
