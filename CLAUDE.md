@@ -425,7 +425,12 @@ this.
   copy-paste caller stub. Secrets are passed explicitly, never
   `secrets: inherit`.
 - No workflow-level `concurrency` in callees (`github.workflow` resolves to the
-  caller's name); callers own concurrency.
+  caller's name); callers own concurrency. A callee job with side effects
+  (writing issues or comments) may set job-level `concurrency:` with a fixed
+  group that doesn't use `github.workflow`, such as
+  `asakura-actions-<workflow>-<job>-${{ github.repository }}`, and an explicit
+  `cancel-in-progress`, so that runs from different callers, refs and events
+  don't interleave their writes.
 - Job ids and `name`s are public API, because they form check names
   (`secret-scan / gitleaks-pr`). Changing one is a breaking change.
 - Every new reusable workflow gets a call in
