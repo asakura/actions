@@ -19,7 +19,7 @@
 #   REPORT_FILE        markdown report produced by lint-report.sh; read only
 #                      when lint did not pass.
 # Active comments are found by a hidden marker and authored by
-# github-actions[bot] (the legacy unsuffixed marker is matched too).
+# github-actions[bot].
 # When lint did not pass, the first active comment is updated, or one is
 # created if none exists. When lint passed, nothing is posted; each active
 # comment is edited to say it is resolved, keeps its previous report in a
@@ -38,7 +38,6 @@ mode=${1:?usage: pr-comment.sh find|sync}
 # The active marker must not be a substring of the resolved one, or the lookup
 # would find resolved comments.
 marker='<!-- asakura-actions-lint-report:active -->'
-legacy_marker='<!-- asakura-actions-lint-report -->'
 resolved_marker='<!-- asakura-actions-lint-report:resolved -->'
 max_chars=65000
 
@@ -47,7 +46,7 @@ max_chars=65000
 # the script instead of looking like "no comments".
 list_active_comments() {
     gh api --paginate "repos/${GITHUB_REPOSITORY}/issues/${PR_NUMBER}/comments" \
-        --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | (contains(\"${marker}\") or contains(\"${legacy_marker}\")))) | [.id, .node_id, .html_url] | @tsv"
+        --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | contains(\"${marker}\"))) | [.id, .node_id, .html_url] | @tsv"
 }
 
 case "${mode}" in
@@ -100,7 +99,6 @@ retire_comment() {
     local id=$1 note=$2 node_id=$3 classifier=$4 previous head tail budget
     previous=$(gh api "repos/${GITHUB_REPOSITORY}/issues/comments/${id}" --jq '.body')
     previous=${previous//"${marker}"/}
-    previous=${previous//"${legacy_marker}"/}
     head="${resolved_marker}"$'\n'"${note}"$'\n\n<details><summary>previous report</summary>\n\n'
     tail=$'\n\n</details>'
     budget=$((max_chars - ${#head} - ${#tail} - 50))
