@@ -139,8 +139,9 @@ choice.
 - Every check, fallback or error branch handles a case that was seen in a
   run, is documented by the tool or by GitHub, or was reproduced. A comment
   names the case when the code doesn't show it.
-- Don't check what is guaranteed: variables the runner always sets, a file
-  the step before just wrote, a state nothing in this repository creates.
+- Don't check what is guaranteed: variables the runner always sets (beyond
+  the one declaration line the Scripts section asks for), a file the step
+  before just wrote, a state nothing in this repository creates.
 - Before handling a case after the fact, look for the workflow feature that
   prevents it (`concurrency:`, an `if:`, a narrower permission).
 
@@ -148,7 +149,9 @@ choice.
 for a case that can't happen says that it can: the next reader keeps it,
 copies it into the next script and adds more. A guard for a real failure (such
 as gitleaks exiting 0 when git fails) carries its evidence, so the reader can
-tell the two apart.
+tell the two apart. The `: "${NAME:?…}"` line for a runner variable is a
+declaration for shellcheck, not a guard, so it doesn't claim the variable can
+be missing.
 
 ## Be explicit; never rely on defaults
 
