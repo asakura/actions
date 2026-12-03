@@ -125,6 +125,10 @@ covering that incident only.
 - A change that replaces what an unmerged commit introduced (a format, an
   input, a message) means the design was not settled. Stop and ask the
   owner how to go on before writing it.
+- A new or changed rule is tried on the code it governs before anything is
+  changed to follow it: rewrite one instance and compare. When the result is
+  longer, adds indirection or hides code from a check, the rule is wrong; show
+  the comparison to the owner instead of opening pull requests that apply it.
 
 **Why:** the owner decides on the reasons a proposal gives, and a reason
 nobody checked turns that decision into a guess. A check's findings depend
@@ -132,7 +136,9 @@ on how it runs, so a format tried only in a run unlike CI's fails after it
 is written, reviewed and copied into other files. A design replaced before
 it merges is reviewed twice, the version that goes and the one that stays,
 and whether the earlier commit stays, goes or is rewritten is the owner's
-choice.
+choice. A rule is reviewed as text, and its cost shows only in the code it
+produces; a wrong rule applied across the repository makes every instance
+worse at once.
 
 ## Handle only failures that can happen
 
