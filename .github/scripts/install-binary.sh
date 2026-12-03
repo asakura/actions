@@ -9,16 +9,16 @@
 #   BIN_DIR  destination directory.
 set -euo pipefail
 
-if [[ $# -ne 5 ]]; then
-    echo "usage: $0 URL SHA256 MEMBER NAME BIN_DIR" >&2
+usage="usage: install-binary.sh URL SHA256 MEMBER NAME BIN_DIR"
+if (($# != 5)); then
+    echo "${usage}" >&2
     exit 2
 fi
-
-url=$1
-sha256=$2
-member=$3
-name=$4
-bin_dir=$5
+url=${1:?${usage}}
+sha256=${2:?${usage}}
+member=${3:?${usage}}
+name=${4:?${usage}}
+bin_dir=${5:?${usage}}
 
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
