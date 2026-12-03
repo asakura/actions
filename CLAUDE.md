@@ -134,6 +134,22 @@ it merges is reviewed twice, the version that goes and the one that stays,
 and whether the earlier commit stays, goes or is rewritten is the owner's
 choice.
 
+## Handle only failures that can happen
+
+- Every check, fallback or error branch handles a case that was seen in a
+  run, is documented by the tool or by GitHub, or was reproduced. A comment
+  names the case when the code doesn't show it.
+- Don't check what is guaranteed: variables the runner always sets, a file
+  the step before just wrote, a state nothing in this repository creates.
+- Before handling a case after the fact, look for the workflow feature that
+  prevents it (`concurrency:`, an `if:`, a narrower permission).
+
+**Why:** every guard is code the owner reviews and keeps in sync, and a guard
+for a case that can't happen says that it can: the next reader keeps it,
+copies it into the next script and adds more. A guard for a real failure (such
+as gitleaks exiting 0 when git fails) carries its evidence, so the reader can
+tell the two apart.
+
 ## Be explicit; never rely on defaults
 
 Spell out every setting whose default affects behavior, even when the explicit
