@@ -73,6 +73,8 @@ jobs:
     uses: ./.github/workflows/secret-scan.yml # zizmor: ignore[self-repository]
     permissions:
       contents: read # the called workflow checks out the commits to scan and its own scripts
+      issues: write # the called workflow opens, comments on and closes the scan issue
     with:
       trufflehog: true
+      issue-title: Secret scan failed on the default branch history
       timeout-minutes: 30
