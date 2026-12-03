@@ -197,9 +197,8 @@ pull request forever.
 
 - Use the workflow syntax for what it already does before writing shell: `if:`
   on a step or job for a condition, one step per check instead of one step
-  that runs several checks, `concurrency:` for runs that must not overlap,
-  `needs` and outputs between jobs, and a problem matcher (`::add-matcher::`)
-  for annotations from a tool's output.
+  that runs several checks, `concurrency:` for runs that must not overlap, and
+  `needs` and outputs between jobs.
 - A `run:` block holds a few commands, which may use variables, pipes,
   redirects and one check that fails the step. A loop that only runs one
   command per item (printing the item first is fine) and fails the step when
