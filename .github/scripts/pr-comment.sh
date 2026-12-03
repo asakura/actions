@@ -31,7 +31,12 @@
 # of an old run) changes nothing.
 set -euo pipefail
 
-mode=${1:?usage: pr-comment.sh find|sync}
+usage="usage: pr-comment.sh find|sync"
+if (($# != 1)); then
+    echo "${usage}" >&2
+    exit 2
+fi
+mode=${1:?${usage}}
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 : "${PR_NUMBER:?PR_NUMBER is required}"
 

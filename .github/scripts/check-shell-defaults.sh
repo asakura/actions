@@ -35,7 +35,7 @@ while IFS=: read -r file line column match; do
     text=$(sed -n "${line}p" "${file}")
     if [[ ${name} =~ ^[0-9]+$ ]]; then
         subject="positional parameter ${name}"
-        required="\${${name}:?usage: <script> <ARGUMENTS>}"
+        required="\${${name}:?\${usage}} after checking \$# against the usage line"
     else
         subject=${name}
         required="\${${name}:?${name} is required}"

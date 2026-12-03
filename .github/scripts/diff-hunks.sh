@@ -16,8 +16,13 @@
 # to anchor to. A hunk of a new file has start 0.
 set -euo pipefail
 
-tool=${1:?usage: diff-hunks.sh TOOL PREFIX}
-prefix=${2?usage: diff-hunks.sh TOOL PREFIX}
+usage="usage: diff-hunks.sh TOOL PREFIX < diff"
+if (($# != 2)); then
+    echo "${usage}" >&2
+    exit 2
+fi
+tool=${1:?${usage}}
+prefix=${2?${usage}}
 header='^@@ -([0-9]+)(,([0-9]+))? \+[0-9]+(,([0-9]+))? @@( (.*))?$'
 
 # Print one hunk: tool $1, path $2, first line $3, line count $4, note $5, new
