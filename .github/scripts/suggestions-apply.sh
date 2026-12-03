@@ -4,12 +4,12 @@
 #
 # Usage: suggestions-apply.sh
 # Env:
-#   GITHUB_REPOSITORY  owner/name.
 #   PR_NUMBER          pull request number.
 #   HEAD_SHA           head commit the plan was made for.
 #   GH_TOKEN           token with pull-requests: write.
 #   PLAN_DIR           directory with review.json and retire.tsv; either may be
 #                      missing.
+# Runner: GITHUB_REPOSITORY.
 # Nothing is deleted: a retired thread first gets the plan's reply saying why
 # (unless it already has one), then its suggestion is minimized as resolved.
 # The thread itself is not resolved; that needs contents: write. A plan for a

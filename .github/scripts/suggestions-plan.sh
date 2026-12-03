@@ -5,7 +5,6 @@
 #
 # Usage: suggestions-plan.sh
 # Env:
-#   GITHUB_REPOSITORY  owner/name.
 #   PR_NUMBER          pull request number.
 #   HEAD_SHA           head commit the formatters ran on.
 #   GH_TOKEN           token with pull-requests: read.
@@ -13,7 +12,8 @@
 #                      pin-comments.diff, the diffs of the formatters and of the
 #                      pin comment check; a missing file means it did not run.
 #   PLAN_DIR           directory to write the plan into; created.
-#   GITHUB_OUTPUT      receives work=true when the plan has anything in it.
+# Runner: GITHUB_REPOSITORY, GITHUB_OUTPUT (receives work=true when the plan
+# has anything in it).
 # The plan:
 #   review.json  one review with a suggested change per formatter hunk (its
 #                note, when the tool gave one, says why; else the comment says
