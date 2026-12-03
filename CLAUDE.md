@@ -92,13 +92,17 @@ reports back instead.
 
 Rules have exceptions, and the owner decides them. A new rule says where code
 should go; existing code that doesn't meet it yet is not a reason to remove
-anything.
+anything. Nor is it a reason to add an exception or an example to a rule:
+never write one whose only purpose is to make existing code compliant. List
+that code in the pull request body, and fix it in separate pull requests.
 
 **Why:** rules here are short, and the owner's intent behind them includes
 exceptions nobody wrote down. A removal is only right if your reading of the
 rule, the request and the code are all right at once, and a wrong one takes
 away protection where the code is hardest to get right. A question costs one
-message; a confident wrong change costs a review, a revert and trust.
+message; a confident wrong change costs a review, a revert and trust. An
+exception written to fit existing code turns what may be a bug into the rule,
+so every later instance copies it and the code nobody fixed is never listed.
 
 ## Write the present, not the history
 
