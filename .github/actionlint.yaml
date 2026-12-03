@@ -7,3 +7,15 @@ self-hosted-runner:
   # lists ubuntu-26.04.
   labels:
     - ubuntu-26.04
+
+paths:
+  .github/workflows/secret-scan.yml:
+    ignore:
+      # The workflow checks out this repository at job.workflow_sha to run
+      # its scripts. job.workflow_repository and job.workflow_sha are in
+      # GitHub's contexts reference, but actionlint v1.7.12, the latest
+      # release, does not know them (rhysd/actionlint#707). Only those two
+      # properties of the job context are accepted; any other undefined
+      # property, such as a typo, still fails. Remove this entry once an
+      # actionlint release knows them.
+      - 'property "workflow_(repository|sha)" is not defined in object type \{check_run_id: number; container:'
