@@ -52,3 +52,46 @@ steps:
     with:
       github-token: ${{ github.token }}
 ```
+
+## secret-scan
+
+Reusable workflow `.github/workflows/secret-scan.yml`.
+On pull requests, `gitleaks-pr` runs gitleaks over the commits the pull request adds and prints each finding as a line with its file, line, commit and rule, never the secret.
+It fails on a finding, and also when gitleaks could not finish the scan, for example because git could not read a commit.
+All jobs run on `ubuntu-26.04`.
+gitleaks is the release binary, with its version and sha256 pinned in the workflow.
+gitleaks reads the scanned repository's `.gitleaks.toml` when it has one, so a false positive can be allowlisted there.
+Each job checks out the repository to scan into `repository` and this repository, at the commit the caller pinned, into `.asakura-actions`, and runs the workflow's scripts from there.
+
+Every input is required; there are no defaults.
+
+| Input | Type | Required | Description |
+| ----- | ---- | -------- | ----------- |
+| `timeout-minutes` | number | yes | Timeout of each job. |
+
+Secrets: none.
+Outputs: none.
+
+Permissions the caller must grant: `contents: read` (the checkouts).
+The check name to require in branch protection is `secret-scan / gitleaks-pr`.
+
+```yaml
+name: secret-scan
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+concurrency:
+  group: ${{ github.workflow }}-${{ github.head_ref || github.ref }}
+  cancel-in-progress: true
+jobs:
+  secret-scan:
+    uses: asakura/actions/.github/workflows/secret-scan.yml@<sha> # vX.Y.Z
+    permissions:
+      contents: read # the workflow checks out the commits to scan and its own scripts
+    with:
+      timeout-minutes: 30
+```
