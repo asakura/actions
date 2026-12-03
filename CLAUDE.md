@@ -49,11 +49,17 @@ leaves the reader believing the rule holds.
   starting "Part N of M" with links to its neighbours. After a part merges,
   the next one needs a rebase onto `main` and a force-push, which the owner
   chooses each time.
+- Never amend, squash or rebase away a pushed commit unless the owner asks for
+  it. This binds whoever writes the instructions too, a subagent's task
+  included: a fix goes in as a new commit with a plain push.
 
 **Why:** the owner reviews every line, and every unrelated change mixed in
 makes that harder. A mixed pull request can't be approved in part: one
 objection blocks the rest. Pull requests grow through pushes after they
-are opened, so the check belongs to every push.
+are opened, so the check belongs to every push. The owner reviews a pull
+request commit by commit, and a new commit shows exactly what changed since
+the last review; a rewritten commit has to be reviewed again whole, and the
+commits the owner already read are gone from the branch.
 
 ## Before removing a safeguard
 
