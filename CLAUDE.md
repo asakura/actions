@@ -127,8 +127,9 @@ covering that incident only.
   owner how to go on before writing it.
 - A new or changed rule is tried on the code it governs before anything is
   changed to follow it: rewrite one instance and compare. When the result is
-  longer, adds indirection or hides code from a check, the rule is wrong; show
-  the comparison to the owner instead of opening pull requests that apply it.
+  longer, adds indirection or hides code from a check, show the comparison to
+  the owner before opening pull requests that apply it; the owner decides
+  whether the rule, or the code, changes.
 
 **Why:** the owner decides on the reasons a proposal gives, and a reason
 nobody checked turns that decision into a guess. A check's findings depend
@@ -138,7 +139,9 @@ it merges is reviewed twice, the version that goes and the one that stays,
 and whether the earlier commit stays, goes or is rewritten is the owner's
 choice. A rule is reviewed as text, and its cost shows only in the code it
 produces; a wrong rule applied across the repository makes every instance
-worse at once.
+worse at once. A longer form can still be the one the owner wants, for a
+reason the comparison alone doesn't show, so the comparison informs the
+owner's decision instead of settling it.
 
 ## Handle only failures that can happen
 
