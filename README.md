@@ -59,9 +59,11 @@ Reusable workflow `.github/workflows/secret-scan.yml`.
 On pull requests, `gitleaks-pr` runs gitleaks over the commits the pull request adds and prints each finding as a line with its file, line, commit and rule, never the secret.
 It fails on a finding, and also when gitleaks could not finish the scan, for example because git could not read a commit.
 On push, schedule and manual runs, `full-history` scans every commit of every branch and tag with gitleaks the same way, so a finding that a newer gitleaks rule catches in an old commit fails the run.
+If `trufflehog` is true, it also scans them with trufflehog, which reports only credentials it verified as live, printed the same way without the credential.
+Each scanner runs whenever it was installed, also after the other one failed.
 `full-history` runs only in repositories owned by `asakura`.
 All jobs run on `ubuntu-26.04`.
-gitleaks is the release binary, with its version and sha256 pinned in the workflow.
+gitleaks and trufflehog are release binaries, with their versions and sha256s pinned in the workflow.
 gitleaks reads the scanned repository's `.gitleaks.toml` when it has one, so a false positive can be allowlisted there.
 Each job checks out the repository to scan into `repository` and this repository, at the commit the caller pinned, into `.asakura-actions`, and runs the workflow's scripts from there.
 
@@ -69,6 +71,7 @@ Every input is required; there are no defaults.
 
 | Input | Type | Required | Description |
 | ----- | ---- | -------- | ----------- |
+| `trufflehog` | boolean | yes | Whether the full-history scan also runs trufflehog (verified credentials only). |
 | `timeout-minutes` | number | yes | Timeout of each job. |
 
 Secrets: none.
@@ -100,5 +103,6 @@ jobs:
     permissions:
       contents: read # the workflow checks out the commits to scan and its own scripts
     with:
+      trufflehog: true
       timeout-minutes: 30
 ```
