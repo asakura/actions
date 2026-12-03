@@ -1,0 +1,30 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "gcc-error-warning",
+      "pattern": [
+        {
+          "regexp": "^([^:]+):(\\d+):(\\d+): (error|warning): (.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "severity": 4,
+          "message": 5
+        }
+      ]
+    },
+    {
+      "owner": "gcc-note",
+      "severity": "notice",
+      "pattern": [
+        {
+          "regexp": "^([^:]+):(\\d+):(\\d+): note: (.*)$",
+          "file": 1,
+          "line": 2,
+          "column": 3,
+          "message": 4
+        }
+      ]
+    }
+  ]
+}

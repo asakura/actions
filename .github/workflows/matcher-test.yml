@@ -1,0 +1,88 @@
+# DO NOT MERGE: compares annotate-gcc.sh with a problem matcher on the same
+# gcc-style output (matcher-test/sample.txt).
+name: matcher-test
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: matcher-test-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  annotate-gcc:
+    name: annotate-gcc
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the sample and the script
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: annotate-gcc.sh
+        run: .github/scripts/annotate-gcc.sh < matcher-test/sample.txt
+
+  matcher-one:
+    name: matcher-one
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the sample and the matcher
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: one matcher, severity from the line
+        run: |
+          echo "::add-matcher::matcher-test/gcc-one.json"
+          cat matcher-test/sample.txt
+          echo "::remove-matcher owner=gcc-one::"
+
+  matcher-two:
+    name: matcher-two
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the sample and the matcher
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: two matchers, note as notice
+        run: |
+          echo "::add-matcher::matcher-test/gcc-two.json"
+          cat matcher-test/sample.txt
+          echo "::remove-matcher owner=gcc-error-warning::"
+          echo "::remove-matcher owner=gcc-note::"
+
+  matcher-failed-step:
+    name: matcher-failed-step
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      contents: read # check out the matcher
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+      - name: register, fail before removing
+        run: |
+          echo "::add-matcher::matcher-test/gcc-two.json"
+          echo "matcher-test/bad.sh:2:1: error: printed by the failing step [first]"
+          exit 1
+      - name: a later step
+        if: ${{ !cancelled() }}
+        run: |
+          echo "matcher-test/bad.sh:3:1: error: printed by a later step [later]"
