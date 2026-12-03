@@ -176,26 +176,41 @@ pull request forever.
 
 ## Scripts
 
-- Shell logic lives in `.github/scripts/*.sh`, not inline in YAML: bash,
+- Use the workflow syntax for what it already does before writing shell: `if:`
+  on a step or job for a condition, one step per check instead of one step
+  that runs several checks, `concurrency:` for runs that must not overlap,
+  `needs` and outputs between jobs, and a problem matcher (`::add-matcher::`)
+  for annotations from a tool's output.
+- A `run:` block holds a few commands, which may use variables, pipes,
+  redirects and one check that fails the step. A loop that only runs one
+  command per item (printing the item first is fine) and fails the step when
+  any of them failed may stay in the `run:` block too. Any other loop, a
+  function, several branches or parsing goes in `.github/scripts/*.sh`: bash,
   `set -euo pipefail`, and a header comment saying what the script takes and
-  does. A `run:` block is a single command, a script or a tool with its
-  arguments; a pipe, a redirect, a condition or a loop belongs in a script,
-  including writing the command's output to a file.
-- This covers reusable workflows and composite actions, where `./` resolves to
-  the caller's checkout, not this repository:
+  does.
+- A write to `$GITHUB_ENV` or `$GITHUB_PATH` stays in the `run:` block.
+- In reusable workflows and composite actions, `./` resolves to the caller's
+  checkout, not this repository:
   - a reusable workflow checks out `repository: ${{ job.workflow_repository }}`
     at `ref: ${{ job.workflow_sha }}` into a subdirectory, after the caller's
-    checkout, and runs the scripts from there;
+    checkout, and runs the scripts from there; a job that runs no script
+    doesn't check it out;
   - a composite action runs scripts stored next to its `action.yml` from
     `${GITHUB_ACTION_PATH}`.
 - actionlint 1.7.12 doesn't know the `job.workflow_*` properties
   (rhysd/actionlint#707), so each reusable workflow that uses them has a
   `paths:` entry in `.github/actionlint.yaml` that ignores only that message.
 
-**Why:** shellcheck and shfmt only see files; actionlint and zizmor don't
-analyze what a `run:` block does, so logic inline in YAML (a `curl | bash`, an
-unquoted variable) passes every check unseen. Files can be run and tested
-locally and diff cleanly.
+**Why:** actionlint type-checks `${{ }}` expressions and every `steps.*` and
+`needs.*` reference, and GitHub shows each step's name, log and outcome; a
+condition moved into a script loses both. actionlint also runs shellcheck on
+`run:` blocks, but shfmt doesn't format them and inline code can't be run on
+its own, so real logic goes in a file. zizmor reads `run:` blocks and not
+scripts, so a write to `$GITHUB_ENV` or `$GITHUB_PATH` in a script escapes its
+github-env audit. In a reusable workflow every job that runs a script needs a
+second checkout, which a job of a few inline commands avoids. A loop that runs
+one command per item reads the same inline as in a file, where it would add a
+script, its header and its call to review.
 
 A script must be simple enough that it needs no tests: reading it once shows
 that it works, and running it shows whether it does. When it isn't, simplify
@@ -205,11 +220,20 @@ it or cut the feature that makes it hard to follow. In practice:
 - no hand-written parser when a standard tool (`jq`, `gh --jq`, `git`) can
   produce the data;
 - no global variables used as a function's return value;
-- no long positional argument lists: a script takes its inputs as named
-  environment variables, and structured data as JSON read with `jq`;
-- every input the caller passes is required (`: "${NAME:?…}"`), with no
-  hidden default. Variables GitHub sets (`RUNNER_TEMP`, `GITHUB_OUTPUT`,
-  `GITHUB_REPOSITORY`, …) are not inputs. This covers every way to write a
+- a tool called with different values from several places
+  (`install-binary.sh`, `diff-hunks.sh`) takes them as positional arguments,
+  all required, each read with `${N:?usage: …}`, or `${N?usage: …}` when an
+  empty value is valid;
+- a script that runs one step of one workflow takes its inputs as named
+  environment variables, set in the step's `env:`, and structured data as
+  JSON read with `jq`;
+- variables the runner sets (`GITHUB_*`, `RUNNER_*`) are not caller inputs. A
+  script that uses one still declares it with one `: "${NAME:?…}"` line, which
+  is there for shellcheck, not as a guard. Its header names them on a
+  `# Runner:` line after the `Env:` inputs, for example
+  `# Runner: GITHUB_REPOSITORY, GITHUB_OUTPUT.`;
+- every input the caller passes is required (`: "${NAME:?…}"` or
+  `${N:?usage: …}`), with no hidden default. This covers every way to write a
   default: `${NAME:-x}`, `${NAME-x}`, `${NAME:=x}`, `${NAME=x}`, the same on a
   positional parameter (`${1:-x}`), an input documented as "optional", and,
   in test fixtures, a jq `// value` that fills in a field the fixture didn't
@@ -223,6 +247,14 @@ it or cut the feature that makes it hard to follow. In practice:
 A script that takes an hour to follow gets approved unread, and code nobody
 read is where bugs and injections hide. Tests don't fix that: they are more
 code to review, and they only prove the script against what we assumed.
+Environment variables are inherited from the workflow, the job and the shell,
+so `:?` on one shows that a name is set somewhere, not that this call set it; a
+positional argument exists only if the call passed it. A step's own values (a
+token, step outcomes, workflow inputs) already arrive through `env:`, which
+keeps `${{ }}` out of `run:`. shellcheck at `--enable=all` reports SC2154 (its
+optional check-unassigned-uppercase) on an environment variable used without
+assignment. The `:` line declares a runner variable once; an inline disable
+per variable is no shorter and hides its whole command from SC2154.
 
 ## Adding a check
 
