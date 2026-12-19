@@ -234,6 +234,7 @@ jobs:
         if: ${{ success() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          MARKER_NAME: asakura-actions-lint-report
           GH_TOKEN: ${{ github.token }}
         run: .github/scripts/pr-comment.sh find
 
@@ -308,8 +309,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          LINT_RESULT: ${{ needs.lint.result }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          MARKER_NAME: asakura-actions-lint-report
+          RESULT: ${{ needs.lint.result }}
+          RESOLVED_NOTE: "Resolved: lint passed on ${{ github.event.pull_request.head.sha }} (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
           REPORT_FILE: ${{ runner.temp }}/lint-report/report.md
         run: .github/scripts/pr-comment.sh sync
 
