@@ -124,6 +124,18 @@ The job `report` runs only then, or to resolve an earlier mark:
 The report is the evidence of a dependency, so it is text from outside: it is posted in a code block with its backticks removed and never run.
 List the marked pull requests of an owner with `gh search prs --owner OWNER --state open --label "bump-sentinel:unreviewed"`.
 
+Sweep: `.github/scripts/bump-sentinel-sweep.sh OWNER MODEL` reviews the marked pull requests of an owner that Dependabot or Renovate opened, from a machine where `claude` is logged in (run it on a timer).
+For each one, `bump-sentinel-sweep-pr.sh` runs the same gate, evidence and message scripts as the workflow, with `bump-sentinel-model-claude.sh` in place of the Messages API call (`claude --print` with no tools, MCP servers, slash commands or settings, in an empty directory).
+It needs `gh`, `jq`, `curl`, `python3` and `claude` on the `PATH`, and `gh` logged in with `repo` scope.
+It touches only a pull request whose head still has the status `bump-sentinel / verdict` as `pending`, and only if the head is unchanged when it writes:
+
+- `safe`: the status becomes `success`, the label is removed and auto-merge is armed with `--rebase`.
+- `needs-review`: the status becomes `failure` with the first reason, the reasons are posted in a comment, the label is removed.
+- no answer, or a gate that fails: nothing changes and the next run tries again.
+
+The gate order, `MAX_EVIDENCE_BYTES` and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`; keep them in step with the workflow.
+The comment of the workflow's not-reviewed report is not resolved by a sweep verdict.
+
 | Ecosystem | Files | A plain bump is |
 | --------- | ----- | --------------- |
 | cargo | `Cargo.lock`, `Cargo.toml` | In `Cargo.lock`, packages whose version changed, all from the crates.io registry, one version per crate; in `Cargo.toml`, only dependency requirements differ. |
