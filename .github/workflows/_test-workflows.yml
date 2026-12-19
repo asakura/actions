@@ -67,3 +67,15 @@ jobs:
 
       - name: Run a flake from the default cache
         run: nix run "github:NixOS/nixpkgs/0bb2eedc20e4739f29e8045034f2828ad7054f8f#hello"
+
+  # Calls the reusable workflow with the permissions its README documents.
+  # The pull request here is not a bot's, so only the author gate runs.
+  bump-sentinel:
+    name: bump-sentinel
+
+    permissions:
+      contents: read # the callee checks out its scripts
+      pull-requests: read # the callee lists the files the pull request changes
+
+    # actionlint rejects the `$/` self-repository syntax, so use `./`.
+    uses: ./.github/workflows/bump-sentinel.yml # zizmor: ignore[self-repository]

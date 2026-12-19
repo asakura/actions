@@ -52,3 +52,38 @@ steps:
     with:
       github-token: ${{ github.token }}
 ```
+
+## bump-sentinel
+
+Reusable workflow `.github/workflows/bump-sentinel.yml`, job `review`: a required check that vetoes risky dependency-update pull requests.
+It never approves anything: auto-merge needs the repository's own checks as well.
+The check name in a caller is `<caller job id> / review`.
+
+Steps, in order:
+
+- Gate 0, author: the job always runs, so the required check always reports.
+  A pull request not authored by `dependabot[bot]` or `renovate[bot]` passes here and nothing else runs.
+- Gate 1, changed files: the pull request may change only manifests, lockfiles and workflow or action files (`Cargo.toml`, `Cargo.lock`, `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `requirements*.txt`, `pyproject.toml`, `poetry.lock`, `uv.lock`, `go.mod`, `go.sum`, `mix.exs`, `mix.lock`, `flake.nix`, `flake.lock`, `.github/workflows/*.y*ml`, `.github/actions/*/action.y*ml`).
+  Any other file fails the job.
+
+| Input | Required | Description |
+| ----- | -------- | ----------- |
+| none | | |
+
+Permissions the caller's job must grant: `contents: read` (check out the scripts from this repository) and `pull-requests: read` (list the changed files).
+The caller triggers on `pull_request`, never `pull_request_target`.
+
+```yaml
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions: {}
+
+jobs:
+  bump-sentinel:
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: asakura/actions/.github/workflows/bump-sentinel.yml@<sha> # vX.Y.Z
+```

@@ -1,0 +1,48 @@
+name: bump-sentinel
+
+on:
+  workflow_call:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  review:
+    name: review
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+
+    permissions:
+      contents: read # check out the scripts from this repository
+      pull-requests: read # list the files the pull request changes
+
+    steps:
+      # The job always runs, so the required check always reports: a skipped
+      # required check counts as passing, and a job-level `if:` would skip it.
+      # The author comes from the pull request, not from github.actor, which
+      # is whoever triggered this run.
+      - name: Gate 0, author
+        id: gate0
+        env:
+          BOT: ${{ contains(fromJSON('["dependabot[bot]", "renovate[bot]"]'), github.event.pull_request.user.login) }}
+        run: echo "bot=${BOT}" | tee -a "${GITHUB_OUTPUT}"
+
+      - name: Check out the scripts
+        if: ${{ steps.gate0.outputs.bot == 'true' }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: bump-sentinel
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Gate 1, changed files
+        if: ${{ steps.gate0.outputs.bot == 'true' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: bump-sentinel/.github/scripts/bump-sentinel-scope.sh
