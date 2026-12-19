@@ -20,6 +20,15 @@ old=${2:?${usage}}
 new=${3:?${usage}}
 dir=${4:?${usage}}
 
+if [[ ! ${name} =~ ^[A-Za-z0-9_-]+$ ]]; then
+    echo "not a crate name: ${name}" >&2
+    exit 1
+fi
+if [[ ! ${old} =~ ^[A-Za-z0-9.+-]+$ || ! ${new} =~ ^[A-Za-z0-9.+-]+$ ]]; then
+    echo "not a crate version: ${old} or ${new}" >&2
+    exit 1
+fi
+
 for pair in "old:${old}" "new:${new}"; do
     side=${pair%%:*}
     version=${pair#*:}

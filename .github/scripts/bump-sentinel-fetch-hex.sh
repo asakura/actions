@@ -27,6 +27,11 @@ if [[ ! ${name} =~ ^[a-z][a-z0-9_]*$ ]]; then
     exit 1
 fi
 
+if [[ ! ${old} =~ ^[A-Za-z0-9.+-]+$ || ! ${new} =~ ^[A-Za-z0-9.+-]+$ ]]; then
+    echo "not a Hex version: ${old} or ${new}" >&2
+    exit 1
+fi
+
 for pair in "old:${old}" "new:${new}"; do
     side=${pair%%:*}
     version=${pair#*:}
@@ -34,6 +39,10 @@ for pair in "old:${old}" "new:${new}"; do
     curl --fail --silent --show-error --location --user-agent bump-sentinel \
         "https://repo.hex.pm/tarballs/${name}-${version}.tar" |
         tar -x -C "${dir}/${side}"
+    if [[ -L ${dir}/${side}/contents.tar.gz || ! -f ${dir}/${side}/contents.tar.gz ]]; then
+        echo "contents.tar.gz of ${name} ${version} is not a regular file" >&2
+        exit 1
+    fi
     tar -xz -f "${dir}/${side}/contents.tar.gz" -C "${dir}/${side}/contents"
     rm "${dir}/${side}/contents.tar.gz"
 done

@@ -5,8 +5,10 @@
 # Env:
 #   BUMPS  JSON array of {"ecosystem", "name", "old", "new"}, the bumps output
 #          of bump-sentinel-bumps.sh.
-#   GH_TOKEN  token that can read the repositories of actions and Nix inputs.
-#   MAX_EVIDENCE_BYTES  the largest evidence file, in bytes, that is accepted.
+#   GH_TOKEN  token that can read the repositories of actions and Nix inputs;
+#          passed through to bump-sentinel-fetch-github.sh.
+#   MAX_EVIDENCE_BYTES  the largest evidence file, in bytes, that is accepted;
+#          also passed through to bump-sentinel-fetch-github.sh.
 # Runner: RUNNER_TEMP, GITHUB_OUTPUT.
 # Fetches both versions of each bump with bump-sentinel-fetch-cargo.sh, -hex.sh
 # or -github.sh (a Nix input is a GitHub repository too), reduces them to the

@@ -37,6 +37,16 @@ owner=${name%%/*}
 rest=${name#*/}
 repo=${owner}/${rest%%/*}
 
+# A name or ref goes into an API path: no "?", "#" or ".." may reach it.
+if [[ ! ${repo} =~ ^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$ || ${repo} == *..* ]]; then
+    echo "not a GitHub repository: ${repo}" >&2
+    exit 1
+fi
+if [[ ! ${old} =~ ^[A-Za-z0-9_./-]+$ || ! ${new} =~ ^[A-Za-z0-9_./-]+$ || ${old}${new} == *..* ]]; then
+    echo "not a tag or revision: ${old} or ${new}" >&2
+    exit 1
+fi
+
 compare=$(gh api "repos/${repo}/compare/${old}...${new}")
 
 # A file the API leaves without a patch has no `.patch`, so the sum skips it;
