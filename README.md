@@ -81,6 +81,18 @@ Steps, in order:
   Only metadata and `Cargo.toml` are read; no package code is built or run.
   A registry that cannot be read fails the bump.
   Nix and github-actions bumps pass: they have no registry, and a Nix input's repository does not change (Gate 1).
+- Evidence: for each bump, both versions are downloaded (`.crate` and Hex tarballs, GitHub tarballs for actions and Nix inputs), extracted and reduced to the code that changed.
+  Commit messages, release notes and documentation are not collected.
+  A file under `.github/`, `docs/` or `doc/`, a `*.md`, `*.markdown` or `*.rst` file, `LICENSE*`, `CHANGELOG*`, `README*` and `COPYING*` at the top level, and the tests of the ecosystem (cargo: `tests/`, `benches/`, `examples/`, `src/bin/`; Hex: `test/`; actions and Nix: `test/`, `tests/`, `__tests__/`, `__test__/`) are excluded and listed as `excluded: PATH`.
+  In `.rs`, `.js`, `.mjs`, `.cjs`, `.ts`, `.ex`, `.exs`, `.toml`, `.nix`, `.sh`, `.yml`, `.yaml`, `.erl` and `.hrl` files, whole-line comments are removed from both versions and the count is listed as `comments: PATH removed N`.
+  A comment after code on the same line and a block comment stay.
+  A file that may hold a multi-line string (or whose quotes do not pair up) keeps its comments and is listed as `comments: PATH kept (reason)`, because a line that starts like a comment can be data inside a string.
+  A symbolic link is never read.
+  A GitHub bump fails when the new revision is not ahead of the old one (a floating tag such as `v4` moves).
+  Secrets of known shapes (GitHub, Anthropic, AWS and Slack tokens) are replaced by `[REDACTED]`; a PEM private key fails the job.
+  The evidence must stay within 250,000 bytes (about 70k tokens); a larger one fails the job and is never cut.
+  The step outputs `file`, the path of the evidence on the runner.
+  Nothing is built or run.
 
 | Ecosystem | Files | A plain bump is |
 | --------- | ----- | --------------- |

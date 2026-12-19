@@ -69,3 +69,13 @@ jobs:
         env:
           BUMPS: ${{ steps.bumps.outputs.bumps }}
         run: bump-sentinel/.github/scripts/bump-sentinel-registry.sh
+      - name: Evidence, changed code of each bump
+        id: evidence
+        if: ${{ steps.gate0.outputs.bot == 'true' }}
+        env:
+          BUMPS: ${{ steps.bumps.outputs.bumps }}
+          GH_TOKEN: ${{ github.token }}
+          # About 70k tokens: above every patch and minor bump measured on real
+          # pull requests, far below the model's context window.
+          MAX_EVIDENCE_BYTES: "250000"
+        run: bump-sentinel/.github/scripts/bump-sentinel-evidence.sh
