@@ -61,4 +61,5 @@ jobs:
         if: ${{ steps.gate0.outputs.bot == 'true' }}
         env:
           BUMPS: ${{ steps.bumps.outputs.bumps }}
+          GH_TOKEN: ${{ github.token }}
         run: bump-sentinel/.github/scripts/bump-sentinel-semver.sh

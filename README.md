@@ -72,7 +72,9 @@ Steps, in order:
   Both versions are plain `MAJOR.MINOR.PATCH` (cargo, Hex) or `vMAJOR[.MINOR[.PATCH]]` (github-actions), the major is the same and not 0, and the new version is greater.
   A 0.x version counts as a major bump on every change, so `0.5.148` to `0.5.149` fails.
   Build metadata such as `+spec-1.1.0` is ignored.
-  A pre-release, a downgrade, and a Nix input (a revision has no version) fail.
+  A pre-release and a downgrade fail.
+  A Nix input has no version: it passes when its new revision is ahead of the old one on the input's repository (compare API), which rejects a rewound branch, a force-push and unrelated history.
+  It says nothing about how much changed or whether the commits are safe.
 
 | Ecosystem | Files | A plain bump is |
 | --------- | ----- | --------------- |
