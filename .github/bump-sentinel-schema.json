@@ -1,0 +1,9 @@
+{
+  "type": "object",
+  "properties": {
+    "verdict": {"type": "string", "enum": ["safe", "needs-review"]},
+    "reasons": {"type": "array", "items": {"type": "string"}}
+  },
+  "required": ["verdict", "reasons"],
+  "additionalProperties": false
+}
