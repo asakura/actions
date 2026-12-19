@@ -68,6 +68,11 @@ Steps, in order:
 - Gate 1, bumps: each changed file must be modified (not added, removed or renamed) and a plain version bump, read from its contents at the merge base and at the head, so the pull request is never checked out.
   The step outputs `bumps`, a JSON array of `{ecosystem, name, old, new}`.
   Anything else fails the job: a change beyond versions, an added or removed package, a source other than the registry (git, path, URL), or a file of an ecosystem without a script.
+- Gate 2, versions: every bump must be a patch or minor increase within a stable major.
+  Both versions are plain `MAJOR.MINOR.PATCH` (cargo, Hex) or `vMAJOR[.MINOR[.PATCH]]` (github-actions), the major is the same and not 0, and the new version is greater.
+  A 0.x version counts as a major bump on every change, so `0.5.148` to `0.5.149` fails.
+  Build metadata such as `+spec-1.1.0` is ignored.
+  A pre-release, a downgrade, and a Nix input (a revision has no version) fail.
 
 | Ecosystem | Files | A plain bump is |
 | --------- | ----- | --------------- |

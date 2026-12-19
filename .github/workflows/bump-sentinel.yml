@@ -56,3 +56,9 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
         run: bump-sentinel/.github/scripts/bump-sentinel-bumps.sh
+
+      - name: Gate 2, versions
+        if: ${{ steps.gate0.outputs.bot == 'true' }}
+        env:
+          BUMPS: ${{ steps.bumps.outputs.bumps }}
+        run: bump-sentinel/.github/scripts/bump-sentinel-semver.sh
