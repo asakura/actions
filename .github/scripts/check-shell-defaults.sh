@@ -6,6 +6,8 @@
 # the action.y{a,}ml files elsewhere, for a variable expansion with a default
 # (dash, colon-dash, equals or colon-equals after the name). A caller's input
 # must be required instead, so a missing one fails loudly.
+# Files matching .github/workflows/*.lock.yml are skipped: gh-aw generates them
+# (`gh aw compile`), so a hidden default in them cannot be fixed in the file.
 # Prints one gcc-style finding per match, naming the variable or positional
 # parameter, with the source line.
 # Exits 1 when anything matches, and with git's status when git grep fails.
@@ -20,7 +22,8 @@ pattern="${dollar}${brace}([A-Za-z_][A-Za-z0-9_]*|[0-9]+):?[-=]"
 # which must not read as "no findings".
 rc=0
 matches=$(git grep --column -noE "${pattern}" -- \
-    .github '**/action.yml' '**/action.yaml' 'action.yml' 'action.yaml') || rc=$?
+    .github ':(exclude).github/workflows/*.lock.yml' \
+    '**/action.yml' '**/action.yaml' 'action.yml' 'action.yaml') || rc=$?
 if ((rc > 1)); then
     echo "check-shell-defaults.sh: git grep failed with exit status ${rc}" >&2
     exit "${rc}"
