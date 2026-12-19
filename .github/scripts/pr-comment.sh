@@ -1,27 +1,31 @@
 #!/usr/bin/env bash
-# Keep the single lint report comment on a pull request in sync with lint.
+# Keep one report comment on a pull request in sync with the check that
+# writes it. The check is named by MARKER_NAME, so a pull request can carry one
+# such comment per check.
 # Comments are never deleted: a failure report is a record.
 #
 # Usage: pr-comment.sh find|sync
 #   find  writes active=true|false to GITHUB_OUTPUT: whether the pull request
-#         has an active lint comment, which a passing run must resolve.
+#         has an active comment, which a passing run must resolve.
 #   sync  creates, updates or resolves the comment (below).
 # Env (both):
 #   GITHUB_REPOSITORY  owner/name.
 #   PR_NUMBER          pull request number.
+#   MARKER_NAME        names the check; the comment carries the hidden markers
+#                      <!-- MARKER_NAME:active --> and <!-- MARKER_NAME:resolved -->.
 #   GH_TOKEN           token with pull-requests: read (find) or write (sync).
 # Env (find):
 #   GITHUB_OUTPUT      file receiving the output.
 # Env (sync):
-#   HEAD_SHA           head commit the lint run checked.
-#   LINT_RESULT        needs.lint.result of the lint job.
-#   RUN_URL            URL of the workflow run, linked from resolution notes.
-#   REPORT_FILE        markdown report produced by lint-report.sh; read only
-#                      when lint did not pass.
+#   HEAD_SHA           head commit the run checked.
+#   RESULT             result of the check job; success resolves the comment.
+#   RESOLVED_NOTE      the sentence a resolved comment starts with.
+#   REPORT_FILE        markdown report to post; read only when RESULT is not
+#                      success.
 # Active comments are found by a hidden marker and authored by
 # github-actions[bot].
-# When lint did not pass, the first active comment is updated, or one is
-# created if none exists. When lint passed, nothing is posted; each active
+# When the check did not pass, the first active comment is updated, or one is
+# created if none exists. When it passed, nothing is posted; each active
 # comment is edited to say it is resolved, keeps its previous report in a
 # details block, and is minimized as RESOLVED. Extra active comments (from runs
 # that raced to create one) are edited to point at the kept comment and
@@ -34,11 +38,12 @@ set -euo pipefail
 mode=${1:?usage: pr-comment.sh find|sync}
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 : "${PR_NUMBER:?PR_NUMBER is required}"
+: "${MARKER_NAME:?MARKER_NAME is required}"
 
 # The active marker must not be a substring of the resolved one, or the lookup
 # would find resolved comments.
-marker='<!-- asakura-actions-lint-report:active -->'
-resolved_marker='<!-- asakura-actions-lint-report:resolved -->'
+marker="<!-- ${MARKER_NAME}:active -->"
+resolved_marker="<!-- ${MARKER_NAME}:resolved -->"
 max_chars=65000
 
 # Print the active comments, one tab-separated line each: id, node_id,
@@ -68,12 +73,12 @@ case "${mode}" in
 esac
 
 : "${HEAD_SHA:?HEAD_SHA is required}"
-: "${LINT_RESULT:?LINT_RESULT is required}"
-: "${RUN_URL:?RUN_URL is required}"
+: "${RESULT:?RESULT is required}"
+: "${RESOLVED_NOTE:?RESOLVED_NOTE is required}"
 
 current_sha=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.head.sha')
 if [[ ${current_sha} != "${HEAD_SHA}" ]]; then
-    echo "lint ran on ${HEAD_SHA}, but the pull request head is ${current_sha}; leaving the comment alone"
+    echo "the run checked ${HEAD_SHA}, but the pull request head is ${current_sha}; leaving the comment alone"
     exit 0
 fi
 
@@ -115,13 +120,12 @@ retire_comment() {
     echo "minimized comment ${id} as ${classifier}"
 }
 
-if [[ ${LINT_RESULT} == success ]]; then
+if [[ ${RESULT} == success ]]; then
     if ((${#ids[@]} == 0)); then
-        echo "lint passed and there is no comment to resolve"
+        echo "the check passed and there is no comment to resolve"
     fi
     for i in "${!ids[@]}"; do
-        retire_comment "${ids[i]}" "Resolved: lint passed on ${HEAD_SHA} (${RUN_URL})." \
-            "${node_ids[i]}" RESOLVED
+        retire_comment "${ids[i]}" "${RESOLVED_NOTE}" "${node_ids[i]}" RESOLVED
     done
     exit 0
 fi
