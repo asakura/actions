@@ -8,7 +8,8 @@
 #   UNREVIEWED  "true" adds the label; anything else removes it.
 #   GH_TOKEN    token with pull-requests: write.
 # Runner: GITHUB_REPOSITORY.
-# The label is created, or its color and description reset, before it is added. A run whose HEAD_SHA is no
+# The label is created, or its color and description reset, before it is added. The commands name the
+# repository: the job has no checkout of it for gh to read. A run whose HEAD_SHA is no
 # longer the pull request's head (a re-run of an old run) changes nothing.
 set -euo pipefail
 
@@ -26,10 +27,10 @@ if [[ ${current_sha} != "${HEAD_SHA}" ]]; then
 fi
 
 if [[ ${UNREVIEWED} == true ]]; then
-    gh label create "${label}" --color d93f0b --description "bump-sentinel: the model could not review this update; review it by hand" --force
-    gh pr edit "${PR_NUMBER}" --add-label "${label}"
+    gh label create "${label}" --repo "${GITHUB_REPOSITORY}" --color d93f0b --description "bump-sentinel: the model could not review this update; review it by hand" --force
+    gh pr edit "${PR_NUMBER}" --repo "${GITHUB_REPOSITORY}" --add-label "${label}"
     echo "added the label ${label}"
 else
-    gh pr edit "${PR_NUMBER}" --remove-label "${label}"
+    gh pr edit "${PR_NUMBER}" --repo "${GITHUB_REPOSITORY}" --remove-label "${label}"
     echo "removed the label ${label}"
 fi
