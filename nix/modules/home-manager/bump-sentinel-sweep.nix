@@ -11,7 +11,7 @@
 }:
 let
   cfg = config.services.bump-sentinel-sweep;
-  sweep = pkgs.callPackage ./package.nix { };
+  sweep = pkgs.callPackage ../../packages/bump-sentinel-sweep.nix { };
 in
 {
   options.services.bump-sentinel-sweep = {

@@ -133,7 +133,8 @@ It touches only a pull request whose head still has the status `bump-sentinel / 
 - `needs-review`: the status becomes `failure` with the first reason, the reasons are posted in a comment, the label is removed.
 - no answer, or a gate that fails: nothing changes and the next run tries again.
 
-The flake exports the sweep as `packages.<system>.bump-sentinel-sweep` (the scripts with every tool except `gh` and `claude`) and a Home Manager module, `homeModules.bump-sentinel-sweep`.
+The flake builds one package per file in `nix/packages` and one Home Manager module per file in `nix/modules/home-manager`, each named after its file; `homeModules.default` imports every module, and each module stays off until its own `enable` is set.
+The sweep is `packages.<system>.bump-sentinel-sweep` (the scripts with every tool except `gh` and `claude`) and `homeModules.bump-sentinel-sweep`.
 The module defines a user service and timer named `bump-sentinel-sweep`, so the sweep runs as the person whose `claude` login and GitHub token it uses.
 Every option except `onFailure` is required:
 
