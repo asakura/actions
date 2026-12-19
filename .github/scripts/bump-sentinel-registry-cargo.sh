@@ -25,14 +25,15 @@ new=${3:?${usage}}
 here=$(dirname "$0")
 
 api() {
-    curl --fail --silent --show-error --user-agent bump-sentinel "https://crates.io/api/v1/crates/${name}/$1"
     sleep 1
+    curl --fail --silent --show-error --user-agent bump-sentinel "https://crates.io/api/v1/crates/${name}/$1"
 }
 
-old_meta=$(api "${old}")
-new_meta=$(api "${new}")
+# The first call rejects a name that is not a crate name, before it reaches a URL.
 old_flags=$("${here}/bump-sentinel-crate-flags.sh" "${name}" "${old}")
 new_flags=$("${here}/bump-sentinel-crate-flags.sh" "${name}" "${new}")
+old_meta=$(api "${old}")
+new_meta=$(api "${new}")
 
 # jq's `// "none"`: a release without an account is data, not an error.
 jq -r -n \

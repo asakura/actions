@@ -6,8 +6,8 @@
 #   VERSION  crate version.
 # Prints {"build": bool, "proc_macro": bool}, read from the Cargo.toml inside
 # the .crate archive. Nothing else in the archive is read, and no package code
-# is built or run. crates.io asks API clients to send a User-Agent that
-# identifies the application.
+# is built or run. The name goes into a URL and an archive member path, so it
+# must be a crate name: letters, digits, `_` and `-`.
 set -euo pipefail
 
 usage="usage: $0 NAME VERSION"
@@ -17,6 +17,11 @@ if [[ $# -ne 2 ]]; then
 fi
 name=${1:?${usage}}
 version=${2:?${usage}}
+
+if [[ ! ${name} =~ ^[A-Za-z0-9_-]+$ ]]; then
+    echo "not a crate name: ${name}" >&2
+    exit 1
+fi
 
 here=$(dirname "$0")
 
