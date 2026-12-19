@@ -46,3 +46,13 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
         run: bump-sentinel/.github/scripts/bump-sentinel-scope.sh
+
+      - name: Gate 1, bumps
+        id: bumps
+        if: ${{ steps.gate0.outputs.bot == 'true' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: bump-sentinel/.github/scripts/bump-sentinel-bumps.sh

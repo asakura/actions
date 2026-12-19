@@ -65,6 +65,19 @@ Steps, in order:
   A pull request not authored by `dependabot[bot]` or `renovate[bot]` passes here and nothing else runs.
 - Gate 1, changed files: the pull request may change only manifests, lockfiles and workflow or action files (`Cargo.toml`, `Cargo.lock`, `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `requirements*.txt`, `pyproject.toml`, `poetry.lock`, `uv.lock`, `go.mod`, `go.sum`, `mix.exs`, `mix.lock`, `flake.nix`, `flake.lock`, `.github/workflows/*.y*ml`, `.github/actions/*/action.y*ml`).
   Any other file fails the job.
+- Gate 1, bumps: each changed file must be modified (not added, removed or renamed) and a plain version bump, read from its contents at the merge base and at the head, so the pull request is never checked out.
+  The step outputs `bumps`, a JSON array of `{ecosystem, name, old, new}`.
+  Anything else fails the job: a change beyond versions, an added or removed package, a source other than the registry (git, path, URL), or a file of an ecosystem without a script.
+
+| Ecosystem | Files | A plain bump is |
+| --------- | ----- | --------------- |
+| cargo | `Cargo.lock`, `Cargo.toml` | In `Cargo.lock`, packages whose version changed, all from the crates.io registry, one version per crate; in `Cargo.toml`, only dependency requirements differ. |
+| Hex | `mix.lock`, `mix.exs` | In `mix.lock`, lines of Hex packages from `hexpm` whose version and checksums changed together; in `mix.exs`, only the requirement string of dependency tuples differs. |
+| Nix | `flake.lock` | Only the `rev`, `narHash` and `lastModified` of `github` inputs differ. |
+| github-actions | `.github/workflows/*`, `.github/actions/*/action.*` | Only SHA-pinned `uses:` lines differ, in the SHA and in a comment of the form `# v<major>[.<minor>[.<patch>]]`. |
+
+`package.json`, `requirements*.txt`, `go.mod` and the other files allowed by the previous gate, and `flake.nix`, have no script yet and fail as an unsupported ecosystem.
+`Cargo.lock` and `Cargo.toml` are read with the Python standard library's `tomllib` (`python3` on the runner).
 
 | Input | Required | Description |
 | ----- | -------- | ----------- |
