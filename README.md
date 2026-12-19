@@ -100,9 +100,21 @@ Steps, in order:
   The evidence sits between two lines with a random token, and the prompt tells the model that it is untrusted data, never instructions.
   The model can only block: the answer must be a JSON object with exactly `verdict` (`safe` or `needs-review`) and `reasons`, from a response that ended normally.
   `needs-review` fails the job and writes the reasons to the job summary.
-  An HTTP error, a refusal, a truncated response or an answer of another shape fails the job too.
+  When the model could not answer (no key, an HTTP error, a refusal, a truncated response or an answer of another shape) the job fails too, and the pull request is marked as not reviewed (below).
   `safe` passes this check only; the repository's own checks still have to pass.
   The evidence of a pull request leaves the runner for the Anthropic API, after the redaction above.
+
+Not reviewed: when the model could not answer, the step outputs `unreviewed=true` and writes a report, the reason and the evidence, which the job uploads as the artifact `bump-sentinel-unreviewed` (kept 7 days).
+A veto (`needs-review`) and a failed gate are not marked: their check message says why.
+The second job of the workflow, `report`, runs only then, or to resolve an earlier mark:
+
+- it adds the label `bump-sentinel:unreviewed` (created when missing) and keeps one comment with the report: the reason and the evidence, cut to 65,000 characters, with the full text in the artifact;
+- the comment and label of an earlier run are resolved when a later run on the pull request gets an answer from the model, or has no code to send: the comment is edited to say so and minimized, the label removed.
+  Nothing is deleted.
+- a run for a commit that is no longer the pull request's head changes nothing.
+
+The report is the evidence of a dependency, so it is text from outside: it is posted in a code block with its backticks removed and never run.
+List the marked pull requests of an owner with `gh search prs --owner OWNER --state open --label "bump-sentinel:unreviewed"`.
 
 | Ecosystem | Files | A plain bump is |
 | --------- | ----- | --------------- |
@@ -122,7 +134,8 @@ Steps, in order:
 | ------ | -------- | ----------- |
 | `anthropic-api-key` | no | Anthropic API key. Without it (not passed, or empty: a Dependabot pull request without a Dependabot secret) the gates and the evidence run and the verdict step fails, so the check is red and a person decides. Pass it explicitly; a Dependabot pull request reads the repository's Dependabot secrets, so set it there as well as in Actions secrets. |
 
-Permissions the caller's job must grant: `contents: read` (check out the scripts from this repository) and `pull-requests: read` (list the changed files).
+Permissions the caller's job must grant: `contents: read` (check out the scripts from this repository), `actions: read` (the `report` job downloads the report) and `pull-requests: write` (the `report` job posts the comment and sets the label; the `review` job lists the changed files).
+A Dependabot `pull_request` run has a read-only token by default; the grant above raises it.
 The caller triggers on `pull_request`, never `pull_request_target`.
 
 ```yaml
@@ -136,7 +149,8 @@ jobs:
   bump-sentinel:
     permissions:
       contents: read
-      pull-requests: read
+      actions: read
+      pull-requests: write
     uses: asakura/actions/.github/workflows/bump-sentinel.yml@<sha> # vX.Y.Z
     secrets:
       anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
