@@ -7,7 +7,7 @@
 #                      written there.
 #   OUTCOME_ACTIONLINT, OUTCOME_ZIZMOR, OUTCOME_PIN_COMMENTS,
 #   OUTCOME_PIN_CHANGES, OUTCOME_DEFAULTS, OUTCOME_SHELLCHECK, OUTCOME_SHFMT,
-#   OUTCOME_TESTS, OUTCOME_MDFORMAT
+#   OUTCOME_TESTS, OUTCOME_MDFORMAT, OUTCOME_NIX
 #                      steps.<id>.outcome of each check.
 #   OUTCOME_CHANGES    steps.changes.outcome.
 #   OUTCOME_SUGGESTIONS steps.suggestions.outcome.
@@ -33,6 +33,7 @@ count_findings() {
         zizmor) pattern='^(error|warning|help|info|note)\[' ;;
         shfmt | mdformat) pattern='^@@ ' ;;
         tests) pattern='^FAIL: ' ;;
+        nix) pattern='^error:' ;;
         *)
             echo "count_findings: unknown tool $1" >&2
             return 1
@@ -45,7 +46,7 @@ count_findings() {
     fi
 }
 
-tools=(actionlint zizmor pin-comments pin-changes defaults shellcheck shfmt tests mdformat)
+tools=(actionlint zizmor pin-comments pin-changes defaults shellcheck shfmt tests mdformat nix)
 outcomes=(
     "${OUTCOME_ACTIONLINT:?OUTCOME_ACTIONLINT is required}"
     "${OUTCOME_ZIZMOR:?OUTCOME_ZIZMOR is required}"
@@ -56,6 +57,7 @@ outcomes=(
     "${OUTCOME_SHFMT:?OUTCOME_SHFMT is required}"
     "${OUTCOME_TESTS:?OUTCOME_TESTS is required}"
     "${OUTCOME_MDFORMAT:?OUTCOME_MDFORMAT is required}"
+    "${OUTCOME_NIX:?OUTCOME_NIX is required}"
 )
 
 table=$'| tool | result | findings |\n| --- | --- | --- |'

@@ -15,6 +15,9 @@
 #              on every script, and every script test.
 #   markdown   a *.md file changed: run mdformat on every tracked Markdown
 #              file.
+#   nix        a file of the flake or of a package's sources changed
+#              (flake.nix, flake.lock, nix/, the scripts, the bump-sentinel
+#              prompt and schema): run nix flake check.
 # Outside pull_request events everything is true. A change to _lint.yml itself
 # also turns everything on. The file list comes from the pull requests API, so
 # no git history or checkout credentials are needed.
@@ -26,11 +29,13 @@ set -euo pipefail
 workflows=false
 scripts=false
 markdown=false
+nix=false
 
 if [[ ${EVENT_NAME} != pull_request ]]; then
     workflows=true
     scripts=true
     markdown=true
+    nix=true
 else
     : "${PR_NUMBER:?PR_NUMBER is required}"
     : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
@@ -47,6 +52,7 @@ else
                 workflows=true
                 scripts=true
                 markdown=true
+                nix=true
                 ;;
             .github/workflows/* | .github/scripts/* | .github/actionlint.yaml | .github/actionlint.yml | action.yml | action.yaml | */action.yml | */action.yaml)
                 workflows=true
@@ -61,7 +67,11 @@ else
             *.md) markdown=true ;;
             *) ;;
         esac
+        case "${file}" in
+            flake.nix | flake.lock | nix/* | .github/scripts/* | .github/bump-sentinel-prompt.txt | .github/bump-sentinel-schema.json) nix=true ;;
+            *) ;;
+        esac
     done <<<"${files}"
 fi
 
-printf '%s\n' "workflows=${workflows}" "scripts=${scripts}" "markdown=${markdown}" | tee -a "${GITHUB_OUTPUT}"
+printf '%s\n' "workflows=${workflows}" "scripts=${scripts}" "markdown=${markdown}" "nix=${nix}" | tee -a "${GITHUB_OUTPUT}"
