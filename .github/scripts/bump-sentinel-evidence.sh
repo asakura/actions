@@ -78,7 +78,8 @@ fi
 echo "file=${evidence}" | tee -a "${GITHUB_OUTPUT}"
 # Only a diff header starts a line with "diff ": a changed line starts with +, - or a space.
 if grep -q '^diff ' "${evidence}"; then
-    echo "diff=true" | tee -a "${GITHUB_OUTPUT}"
+    has_diff=true
 else
-    echo "diff=false" | tee -a "${GITHUB_OUTPUT}"
+    has_diff=false
 fi
+echo "diff=${has_diff}" | tee -a "${GITHUB_OUTPUT}"
