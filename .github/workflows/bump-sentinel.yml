@@ -2,6 +2,16 @@ name: bump-sentinel
 
 on:
   workflow_call:
+    inputs:
+      model:
+        description: Model id sent to the Messages API.
+        type: string
+        required: false
+        default: claude-sonnet-5-5
+    secrets:
+      anthropic-api-key:
+        description: Anthropic API key for the Messages API.
+        required: true
 
 permissions: {}
 
@@ -80,3 +90,11 @@ jobs:
           # pull requests, far below the model's context window.
           MAX_EVIDENCE_BYTES: "250000"
         run: bump-sentinel/.github/scripts/bump-sentinel-evidence.sh
+
+      - name: Verdict, model review
+        if: ${{ steps.gate0.outputs.bot == 'true' && steps.evidence.outputs.diff == 'true' }}
+        env:
+          EVIDENCE_FILE: ${{ steps.evidence.outputs.file }}
+          MODEL: ${{ inputs.model }}
+          ANTHROPIC_API_KEY: ${{ secrets.anthropic-api-key }}
+        run: bump-sentinel/.github/scripts/bump-sentinel-verdict.sh

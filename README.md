@@ -93,8 +93,16 @@ Steps, in order:
   The evidence must stay within 250,000 bytes (about 70k tokens); a larger one fails the job and is never cut.
   The Nix input `NixOS/nixpkgs` is not diffed, because a range of it is too large for the model or a person to read: it passes on Gate 2 (ahead of the old revision) and the repository's own checks, and the evidence says `not diffed`.
   Any other Nix input, a fork of nixpkgs included, is diffed.
-  The step outputs `file`, the path of the evidence on the runner.
+  The step outputs `file`, the path of the evidence on the runner, and `diff`, `true` when the evidence holds a diff.
   Nothing is built or run.
+- Verdict: when `diff` is `true`, the evidence and the system prompt `.github/bump-sentinel-prompt.txt` go in one request to the Messages API (`POST /v1/messages`, no tools, structured output).
+  When nothing was diffed (only `NixOS/nixpkgs`, or only excluded files), no request is sent and nothing leaves the runner.
+  The evidence sits between two lines with a random token, and the prompt tells the model that it is untrusted data, never instructions.
+  The model can only block: the answer must be a JSON object with exactly `verdict` (`safe` or `needs-review`) and `reasons`, from a response that ended normally.
+  `needs-review` fails the job and writes the reasons to the job summary.
+  An HTTP error, a refusal, a truncated response or an answer of another shape fails the job too.
+  `safe` passes this check only; the repository's own checks still have to pass.
+  The evidence of a pull request leaves the runner for the Anthropic API, after the redaction above.
 
 | Ecosystem | Files | A plain bump is |
 | --------- | ----- | --------------- |
@@ -108,7 +116,11 @@ Steps, in order:
 
 | Input | Required | Description |
 | ----- | -------- | ----------- |
-| none | | |
+| `model` | no | Model id for the Messages API. Default `claude-sonnet-5-5`. |
+
+| Secret | Required | Description |
+| ------ | -------- | ----------- |
+| `anthropic-api-key` | yes | Anthropic API key. Pass it explicitly; a Dependabot pull request reads the repository's Dependabot secrets, so set it there as well as in Actions secrets. |
 
 Permissions the caller's job must grant: `contents: read` (check out the scripts from this repository) and `pull-requests: read` (list the changed files).
 The caller triggers on `pull_request`, never `pull_request_target`.
@@ -126,4 +138,6 @@ jobs:
       contents: read
       pull-requests: read
     uses: asakura/actions/.github/workflows/bump-sentinel.yml@<sha> # vX.Y.Z
+    secrets:
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }}
 ```
