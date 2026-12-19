@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 10
 
     permissions:
-      contents: read # check out the scripts from this repository
+      contents: read # check out the scripts and read the changed files at the merge base and the head
       pull-requests: read # list the files the pull request changes
 
     steps:

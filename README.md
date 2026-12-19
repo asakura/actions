@@ -76,7 +76,7 @@ Steps, in order:
 | Nix | `flake.lock` | Only the `rev`, `narHash` and `lastModified` of `github` inputs differ. |
 | github-actions | `.github/workflows/*`, `.github/actions/*/action.*` | Only SHA-pinned `uses:` lines differ, in the SHA and in a comment of the form `# v<major>[.<minor>[.<patch>]]`. |
 
-`package.json`, `requirements*.txt`, `go.mod` and the other files allowed by the previous gate, and `flake.nix`, have no script yet and fail as an unsupported ecosystem.
+`package.json`, `requirements*.txt`, `go.mod` and the other files allowed by Gate 1, changed files, and `flake.nix`, have no script and fail as an unsupported ecosystem.
 `Cargo.lock` and `Cargo.toml` are read with the Python standard library's `tomllib` (`python3` on the runner).
 
 | Input | Required | Description |
