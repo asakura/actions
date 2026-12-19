@@ -22,7 +22,7 @@ set -euo pipefail
 
 : "${EVIDENCE_FILE:?EVIDENCE_FILE is required}"
 : "${MODEL:?MODEL is required}"
-: "${ANTHROPIC_API_KEY:?ANTHROPIC_API_KEY is required}"
+: "${ANTHROPIC_API_KEY:?no Anthropic API key was passed (not set as a secret, or a Dependabot pull request without a Dependabot secret); human review required}"
 : "${RUNNER_TEMP:?RUNNER_TEMP is required}"
 : "${GITHUB_STEP_SUMMARY:?GITHUB_STEP_SUMMARY is required}"
 
