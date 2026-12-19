@@ -6,7 +6,7 @@ on:
     types: [opened, synchronize, reopened]
   bots: ["renovate[bot]"]
 
-if: github.event.pull_request.user.login == 'renovate[bot]'
+if: github.event.pull_request.user.login == 'renovate[bot]' || github.event.pull_request.user.login == 'asakura'
 
 permissions:
   contents: read # read the diff and the manifests
