@@ -10,7 +10,7 @@ on:
         default: claude-sonnet-5-5
     secrets:
       anthropic-api-key:
-        description: Anthropic API key for the Messages API. Without it every step before the verdict runs, and the verdict step fails.
+        description: Anthropic API key for the Messages API. Without it every step before the verdict runs, the verdict step fails, and the pull request is marked as not reviewed.
         required: false
 
 permissions: {}
@@ -25,9 +25,15 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
 
+    # Both set only when the report job has work: the model could not answer,
+    # or an earlier "not reviewed" report is still active.
+    outputs:
+      unreviewed: ${{ steps.verdict.outputs.unreviewed }}
+      active-comment: ${{ steps.comment.outputs.active }}
+
     permissions:
       contents: read # check out the scripts and read the changed files at the merge base and the head
-      pull-requests: read # list the files the pull request changes
+      pull-requests: read # list the files the pull request changes and find the "not reviewed" comment
 
     steps:
       # The job always runs, so the required check always reports: a skipped
@@ -92,9 +98,89 @@ jobs:
         run: bump-sentinel/.github/scripts/bump-sentinel-evidence.sh
 
       - name: Verdict, model review
+        id: verdict
         if: ${{ steps.gate0.outputs.bot == 'true' && steps.evidence.outputs.diff == 'true' }}
         env:
           EVIDENCE_FILE: ${{ steps.evidence.outputs.file }}
           MODEL: ${{ inputs.model }}
           ANTHROPIC_API_KEY: ${{ secrets.anthropic-api-key }}
         run: bump-sentinel/.github/scripts/bump-sentinel-verdict.sh
+
+      # The report is the one file of the artifact and feeds only the report
+      # job, which posts it: so it is written and uploaded only when the model
+      # could not answer.
+      - name: Upload the not-reviewed report
+        if: ${{ failure() && steps.verdict.outputs.unreviewed == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bump-sentinel-unreviewed
+          path: ${{ steps.verdict.outputs.report }}
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: false
+          include-hidden-files: false
+
+      # The model answered (safe, or a veto with its own message) or had
+      # nothing to read: an earlier "not reviewed" report no longer applies,
+      # and the report job resolves it if there is one.
+      - name: Look for an active not-reviewed comment
+        id: comment
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' && steps.verdict.outputs.unreviewed != 'true' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MARKER_NAME: bump-sentinel-unreviewed
+          GH_TOKEN: ${{ github.token }}
+        run: bump-sentinel/.github/scripts/pr-comment.sh find
+
+  # Runs only when there is something to write: a pull request the model could
+  # not review, or an earlier report to resolve. It never reads the evidence as
+  # anything but text.
+  report:
+    name: report
+    needs: review
+    if: ${{ !cancelled() && (needs.review.outputs.unreviewed == 'true' || needs.review.outputs.active-comment == 'true') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+
+    permissions:
+      contents: read # check out the scripts
+      actions: read # download the report
+      pull-requests: write # create, edit and minimize the comment; add and remove the label
+
+    steps:
+      - name: Check out the scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: bump-sentinel
+          persist-credentials: false
+          fetch-depth: 1
+
+      # Only a report to post needs it; a resolution does not read it.
+      - name: Download the not-reviewed report
+        if: ${{ needs.review.outputs.unreviewed == 'true' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bump-sentinel-unreviewed
+          path: ${{ runner.temp }}/bump-sentinel-unreviewed
+
+      # pr-comment.sh posts when RESULT is not success, and resolves when it is.
+      - name: Sync the not-reviewed comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MARKER_NAME: bump-sentinel-unreviewed
+          RESULT: ${{ needs.review.outputs.unreviewed == 'true' && 'failure' || 'success' }}
+          RESOLVED_NOTE: "Resolved: the model reviewed this pull request on ${{ github.event.pull_request.head.sha }} (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+          REPORT_FILE: ${{ runner.temp }}/bump-sentinel-unreviewed/bump-sentinel-report.md
+        run: bump-sentinel/.github/scripts/pr-comment.sh sync
+
+      - name: Mark the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          UNREVIEWED: ${{ needs.review.outputs.unreviewed == 'true' }}
+        run: bump-sentinel/.github/scripts/bump-sentinel-label.sh
