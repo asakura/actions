@@ -10,7 +10,7 @@ on:
         default: claude-sonnet-5-5
     secrets:
       anthropic-api-key:
-        description: Anthropic API key for the Messages API. Without it every step before the verdict runs, the verdict step fails, and the pull request is marked as not reviewed.
+        description: Anthropic API key for the Messages API. Without it every step before the verdict runs, the verdict step ends without an answer, and the pull request is marked as not reviewed and held as pending.
         required: false
 
 permissions: {}
@@ -110,7 +110,7 @@ jobs:
       # job, which posts it: so it is written and uploaded only when the model
       # could not answer.
       - name: Upload the not-reviewed report
-        if: ${{ failure() && steps.verdict.outputs.unreviewed == 'true' }}
+        if: ${{ steps.verdict.outputs.unreviewed == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: bump-sentinel-unreviewed
@@ -143,9 +143,9 @@ jobs:
     timeout-minutes: 5
 
     permissions:
-      contents: read # check out the scripts
+      contents: write # turn auto-merge off (the GraphQL mutation needs it next to pull-requests: write)
       actions: read # download the report
-      pull-requests: write # create, edit and minimize the comment; add and remove the label
+      pull-requests: write # create, edit and minimize the comment; add and remove the label; turn auto-merge off
 
     steps:
       - name: Check out the scripts
@@ -184,3 +184,43 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           UNREVIEWED: ${{ needs.review.outputs.unreviewed == 'true' }}
         run: bump-sentinel/.github/scripts/bump-sentinel-label.sh
+
+      # The pending status of the status job already blocks the merge. Auto-merge
+      # is turned off as well, so that merging after the status changes is
+      # armed again on purpose, by the sweep or a person.
+      - name: Turn auto-merge off
+        if: ${{ needs.review.outputs.unreviewed == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bump-sentinel/.github/scripts/bump-sentinel-disable-auto.sh
+
+  # The required check of a repository: a commit status, because a status can be
+  # pending and a check run cannot (a skipped or neutral check run counts as
+  # passing). It runs whatever the review did, so the status always reports.
+  status:
+    name: status
+    needs: review
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+
+    permissions:
+      statuses: write # post the commit status
+
+    steps:
+      # failure: a gate or the model stopped the pull request. pending: the
+      # model could not answer, so the sweep or a person decides. success:
+      # nothing to stop, or the model said safe.
+      - name: Post the verdict status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          STATE: ${{ needs.review.result != 'success' && 'failure' || needs.review.outputs.unreviewed == 'true' && 'pending' || 'success' }}
+          DESCRIPTION: ${{ needs.review.result != 'success' && 'A gate or the model stopped this pull request' || needs.review.outputs.unreviewed == 'true' && 'The model could not review it, so the sweep or a person decides' || 'Nothing stopped this pull request' }}
+          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: >-
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}"
+          -f state="${STATE}" -f context="bump-sentinel / verdict"
+          -f description="${DESCRIPTION}" -f target_url="${TARGET_URL}"
