@@ -133,6 +133,18 @@ It touches only a pull request whose head still has the status `bump-sentinel / 
 - `needs-review`: the status becomes `failure` with the first reason, the reasons are posted in a comment, the label is removed.
 - no answer, or a gate that fails: nothing changes and the next run tries again.
 
+The flake exports the sweep as `packages.<system>.bump-sentinel-sweep` (the scripts with every tool except `gh` and `claude`) and a Home Manager module, `homeModules.bump-sentinel-sweep`.
+The module defines a user service and timer named `bump-sentinel-sweep`, so the sweep runs as the person whose `claude` login and GitHub token it uses.
+Every option except `onFailure` is required:
+
+- `services.bump-sentinel-sweep.enable`: turns the timer on.
+- `owner` and `model`: the two arguments of the script.
+- `onCalendar`: a list of systemd calendar expressions.
+- `onFailure`: units started when a run fails; an empty list by default.
+- `gh` and `claude`: the packages put on the service's `PATH`, for example a `gh` wrapper that reads its token from a secret store.
+
+The timer is `Persistent`, so a run missed while the machine was off or the user logged out happens at the next start of the user manager.
+
 The gate order, `MAX_EVIDENCE_BYTES` and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`; keep them in step with the workflow.
 The comment of the workflow's not-reviewed report is not resolved by a sweep verdict.
 
