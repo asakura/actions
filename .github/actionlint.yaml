@@ -7,3 +7,11 @@ self-hosted-runner:
   # lists ubuntu-26.04.
   labels:
     - ubuntu-26.04
+
+paths:
+  # actionlint v1.7.12 does not know the job.workflow_repository and
+  # job.workflow_sha properties of reusable workflows (rhysd/actionlint#707).
+  # Only that message is ignored.
+  .github/workflows/bump-sentinel.yml:
+    ignore:
+      - 'property "workflow_(repository|sha)" is not defined in object type'
