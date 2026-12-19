@@ -13,6 +13,9 @@
 # changed code with bump-sentinel-evidence-tree.sh, redacts the result with
 # bump-sentinel-redact.sh and writes it to $RUNNER_TEMP. Commit messages,
 # release notes and documentation are not collected. Nothing is built or run.
+# The Nix input NixOS/nixpkgs is not diffed: a range of it is too large for the
+# model or a person to read, so it passes on Gate 2 (ahead of the old revision)
+# and the repository's own checks, and the evidence only says it was not diffed.
 # Output "file" is the path. Evidence that cannot be collected, or that is over
 # the limit, fails the step: it is never cut to fit.
 set -euo pipefail
@@ -32,10 +35,17 @@ failed=false
 # error() so that no bump is skipped.
 sources=$(jq -r '
     {"cargo": "cargo", "hex": "hex", "github-actions": "github", "nix": "github"} as $source
-    | .[] | [.ecosystem, ($source[.ecosystem] // error("no evidence source for \(.ecosystem)")), .name, .old, .new] | @tsv' <<<"${BUMPS}")
+    | .[] | [.ecosystem,
+             (if .ecosystem == "nix" and .name == "NixOS/nixpkgs" then "trusted"
+              else $source[.ecosystem] // error("no evidence source for \(.ecosystem)") end),
+             .name, .old, .new] | @tsv' <<<"${BUMPS}")
 
 if [[ -n ${sources} ]]; then
     while IFS=$'\t' read -r ecosystem source name old new; do
+        if [[ ${source} == trusted ]]; then
+            printf '## %s %s %s -> %s\nnot diffed: %s is a trusted input\n' "${ecosystem}" "${name}" "${old}" "${new}" "${name}" >>"${raw}"
+            continue
+        fi
         work=$(mktemp -d)
         # set -e does not apply inside the group of an `if`, so && stops it.
         if ! {

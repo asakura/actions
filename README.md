@@ -91,6 +91,8 @@ Steps, in order:
   A GitHub bump fails, before anything is downloaded, when the new revision is not ahead of the old one (a floating tag such as `v4` moves), when the range holds more than the compare API returns (250 commits or 300 files), or when its patches are over four times the limit below, so a range like nixpkgs' fails on one API call.
   Secrets of known shapes (GitHub, Anthropic, AWS and Slack tokens) are replaced by `[REDACTED]`; a PEM private key fails the job.
   The evidence must stay within 250,000 bytes (about 70k tokens); a larger one fails the job and is never cut.
+  The Nix input `NixOS/nixpkgs` is not diffed, because a range of it is too large for the model or a person to read: it passes on Gate 2 (ahead of the old revision) and the repository's own checks, and the evidence says `not diffed`.
+  Any other Nix input, a fork of nixpkgs included, is diffed.
   The step outputs `file`, the path of the evidence on the runner.
   Nothing is built or run.
 
