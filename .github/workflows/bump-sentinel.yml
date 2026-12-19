@@ -10,8 +10,8 @@ on:
         default: claude-sonnet-5-5
     secrets:
       anthropic-api-key:
-        description: Anthropic API key for the Messages API.
-        required: true
+        description: Anthropic API key for the Messages API. Without it every step before the verdict runs, and the verdict step fails.
+        required: false
 
 permissions: {}
 

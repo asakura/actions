@@ -120,7 +120,7 @@ Steps, in order:
 
 | Secret | Required | Description |
 | ------ | -------- | ----------- |
-| `anthropic-api-key` | yes | Anthropic API key. Pass it explicitly; a Dependabot pull request reads the repository's Dependabot secrets, so set it there as well as in Actions secrets. |
+| `anthropic-api-key` | no | Anthropic API key. Without it (not passed, or empty: a Dependabot pull request without a Dependabot secret) the gates and the evidence run and the verdict step fails, so the check is red and a person decides. Pass it explicitly; a Dependabot pull request reads the repository's Dependabot secrets, so set it there as well as in Actions secrets. |
 
 Permissions the caller's job must grant: `contents: read` (check out the scripts from this repository) and `pull-requests: read` (list the changed files).
 The caller triggers on `pull_request`, never `pull_request_target`.
