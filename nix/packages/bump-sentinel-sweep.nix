@@ -1,6 +1,6 @@
 # The bump-sentinel sweep: .github/scripts/bump-sentinel-sweep.sh with every
 # tool the sweep and the scripts it calls use, except gh and claude, which the
-# caller puts on PATH (see home-manager.nix).
+# caller puts on PATH (see modules/home-manager/bump-sentinel-sweep.nix).
 {
   lib,
   writeShellApplication,
@@ -19,11 +19,11 @@
 }:
 let
   src = lib.fileset.toSource {
-    root = ../.;
+    root = ../../.;
     fileset = lib.fileset.unions [
-      ../.github/scripts
-      ../.github/bump-sentinel-prompt.txt
-      ../.github/bump-sentinel-schema.json
+      ../../.github/scripts
+      ../../.github/bump-sentinel-prompt.txt
+      ../../.github/bump-sentinel-schema.json
     ];
   };
 in

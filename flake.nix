@@ -1,24 +1,41 @@
 {
-  description = "Shared workflows and tools of asakura/actions: the bump-sentinel sweep as a package and a Home Manager module";
+  description = "Shared workflows and tools of asakura/actions, packaged for Nix and Home Manager";
 
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
   };
 
+  # One file per tool: nix/packages/<name>.nix is the package <name> and
+  # nix/modules/home-manager/<name>.nix is the Home Manager module <name>.
+  # homeModules.default imports every module; each stays off until its own
+  # enable option is set.
   outputs =
     { nixpkgs, ... }:
     let
+      lib = nixpkgs.lib;
       systems = [
         "x86_64-linux"
         "aarch64-linux"
       ];
-      forEachSystem = nixpkgs.lib.genAttrs systems;
+      forEachSystem = lib.genAttrs systems;
+
+      # { "<name>" = ./dir/<name>.nix; } for every .nix file in dir.
+      byName =
+        dir:
+        lib.mapAttrs' (file: _: lib.nameValuePair (lib.removeSuffix ".nix" file) (dir + "/${file}")) (
+          builtins.readDir dir
+        );
+
+      packageFiles = byName ./nix/packages;
+      moduleFiles = byName ./nix/modules/home-manager;
     in
     {
-      packages = forEachSystem (system: {
-        bump-sentinel-sweep = nixpkgs.legacyPackages.${system}.callPackage ./nix/package.nix { };
-      });
+      packages = forEachSystem (
+        system: lib.mapAttrs (_: file: nixpkgs.legacyPackages.${system}.callPackage file { }) packageFiles
+      );
 
-      homeModules.bump-sentinel-sweep = ./nix/home-manager.nix;
+      homeModules = moduleFiles // {
+        default.imports = lib.attrValues moduleFiles;
+      };
     };
 }
