@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Review the dependency-bot pull requests that bump-sentinel held as pending.
+#
+# Usage: bump-sentinel-sweep.sh OWNER MODEL
+#   OWNER  GitHub user or organization whose open pull requests are reviewed.
+#   MODEL  model id passed to claude.
+# Needs gh (logged in, with repo scope), jq and a signed-in claude on PATH.
+# Runs on a person's machine, not on a runner.
+# Takes the open pull requests of OWNER that dependabot or renovate opened and
+# bump-sentinel labelled bump-sentinel:unreviewed (a person's pull request
+# with that label is never touched), and reviews each with
+# bump-sentinel-sweep-pr.sh. Exits 1 when any of them got no answer from claude.
+set -euo pipefail
+
+if [[ $# -ne 2 ]]; then
+    echo "usage: $0 OWNER MODEL" >&2
+    exit 2
+fi
+
+owner=$1
+model=$2
+here=$(realpath "$(dirname "$0")")
+
+failed=0
+for author in app/dependabot app/renovate; do
+    pulls=$(gh search prs --owner "${owner}" --state open --author "${author}" \
+        --label 'bump-sentinel:unreviewed' --json repository,number \
+        --jq '.[] | "\(.repository.nameWithOwner) \(.number)"')
+    while read -r repository number; do
+        [[ -n ${repository} ]] || continue
+        "${here}/bump-sentinel-sweep-pr.sh" "${repository}" "${number}" "${model}" || failed=1
+    done <<<"${pulls}"
+done
+exit "${failed}"
