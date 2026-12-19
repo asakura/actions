@@ -15,11 +15,13 @@
 # (bump-sentinel-model-api.sh) and checks the reply (bump-sentinel-reply.sh).
 # "needs-review" exits 1 and writes the reasons to the job summary. "safe"
 # exits 0 and writes nothing. When the model could not answer (no key, a failed
-# call or an answer that is not a valid verdict) the script also writes the
-# report a person reads, the reason and the evidence, to RUNNER_TEMP, outputs
-# unreviewed=true and its path, and exits 1; a "needs-review" is an answer and
-# sets neither. The call takes at most 200 s per try (see the model script), so
-# the step ends well inside the job's timeout.
+# call or an answer that is not a valid verdict) the script writes the report a
+# person reads, the reason and the evidence, to RUNNER_TEMP, outputs
+# unreviewed=true and its path, and exits 0: that is an expected state, not a
+# failure of the job, and the status job holds the pull request as pending. A
+# "needs-review" is an answer: it sets neither output. The call takes at most
+# 200 s per try (see the model script), so the step ends well inside the job's
+# timeout.
 set -euo pipefail
 
 : "${EVIDENCE_FILE:?EVIDENCE_FILE is required}"
@@ -37,7 +39,7 @@ verdict="${RUNNER_TEMP}/bump-sentinel-verdict.json"
 report="${RUNNER_TEMP}/bump-sentinel-report.md"
 
 # The model could not answer. Write the report for a person, the reason
-# ($1) and the evidence, and fail the job. Both come from outside (an API error
+# ($1) and the evidence, and end the step. Both come from outside (an API error
 # message, a diff of a dependency), so they go in code blocks with backticks
 # removed, which keeps them from becoming markup or pinging anyone.
 not_reviewed() {
@@ -59,8 +61,8 @@ not_reviewed() {
     } >"${report}"
     echo "unreviewed=true" | tee -a "${GITHUB_OUTPUT}"
     echo "report=${report}" | tee -a "${GITHUB_OUTPUT}"
-    echo "::error::${reason}; human review required"
-    exit 1
+    echo "::warning::${reason}; human review required"
+    exit 0
 }
 
 # An empty value is the case here: the secret is optional, and a Dependabot

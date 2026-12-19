@@ -74,9 +74,10 @@ jobs:
     name: bump-sentinel
 
     permissions:
-      contents: read # the callee checks out its scripts
+      contents: write # the callee's report job turns auto-merge off
       actions: read # the callee's report job downloads the not-reviewed report
-      pull-requests: write # the callee's report job posts the comment and sets the label
+      pull-requests: write # the callee's report job posts the comment, sets the label and turns auto-merge off
+      statuses: write # the callee's status job posts the verdict status
 
     # actionlint rejects the `$/` self-repository syntax, so use `./`.
     uses: ./.github/workflows/bump-sentinel.yml # zizmor: ignore[self-repository]
