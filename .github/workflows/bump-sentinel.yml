@@ -69,6 +69,7 @@ jobs:
         env:
           BUMPS: ${{ steps.bumps.outputs.bumps }}
         run: bump-sentinel/.github/scripts/bump-sentinel-registry.sh
+
       - name: Evidence, changed code of each bump
         id: evidence
         if: ${{ steps.gate0.outputs.bot == 'true' }}

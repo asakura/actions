@@ -41,6 +41,8 @@ while IFS= read -r -d '' path; do
     case "${ecosystem}:${path}" in
         *:*.md | *:*.markdown | *:*.rst | *:LICENSE* | *:CHANGELOG* | *:README* | *:COPYING* | *:.github/* | *:docs/* | *:doc/* | \
             cargo:tests/* | cargo:benches/* | cargo:examples/* | cargo:src/bin/* | \
+            hex:contents/LICENSE* | hex:contents/CHANGELOG* | hex:contents/README* | hex:contents/COPYING* | \
+            hex:contents/.github/* | hex:contents/docs/* | hex:contents/doc/* | \
             hex:contents/test/* | hex:CHECKSUM | \
             github-actions:test/* | github-actions:tests/* | github-actions:__tests__/* | github-actions:__test__/* | \
             nix:test/* | nix:tests/* | nix:__tests__/* | nix:__test__/*)
@@ -105,7 +107,7 @@ while IFS= read -r -d '' path; do
         for side in old new; do
             if [[ -f ${side}/${path} ]]; then
                 mv "${side}.stripped" "${side}/${path}"
-                removed=$(<"${side}.count")
+                removed=$((removed + $(<"${side}.count")))
             fi
         done
         echo "comments: ${path} removed ${removed}"
