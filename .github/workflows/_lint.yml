@@ -52,7 +52,7 @@ jobs:
       # can run, and before the install, the only step that can fail between
       # it and the checks.
       - name: Create the lint output directory
-        if: ${{ steps.changes.outputs.workflows == 'true' || steps.changes.outputs.scripts == 'true' || steps.changes.outputs.markdown == 'true' }}
+        if: ${{ steps.changes.outputs.workflows == 'true' || steps.changes.outputs.scripts == 'true' || steps.changes.outputs.markdown == 'true' || steps.changes.outputs.nix == 'true' }}
         run: mkdir -p "${RUNNER_TEMP}/lint"
 
       # One step installs every tool whenever any check can run: a single
@@ -199,6 +199,25 @@ jobs:
         if: ${{ !cancelled() && steps.changes.outputs.markdown == 'true' }}
         run: .github/scripts/mdformat-diff.sh 2>&1 | tee "${RUNNER_TEMP}/lint/mdformat.txt"
 
+      # Installs the pinned upstream Nix with this repository's own action.
+      # The flake's outputs are evaluated for every system, and its checks (the
+      # packages) are built for this one.
+      - name: Set up Nix
+        id: nix_setup
+        if: ${{ !cancelled() && steps.changes.outputs.nix == 'true' }}
+        uses: ./.github/actions/setup-nix # zizmor: ignore[self-repository]
+        with:
+          github-token: ${{ github.token }}
+
+      # Prints nix's own messages: they have no line format to annotate.
+      - name: nix flake check
+        id: nix
+        if: ${{ !cancelled() && steps.changes.outputs.nix == 'true' }}
+        run: |
+          nix flake check --all-systems --abort-on-warn --no-allow-import-from-derivation \
+            --print-build-logs 2>&1 \
+            | tee "${RUNNER_TEMP}/lint/nix.txt"
+
       # Feeds the report job's condition and its suggestion step: which
       # formatter and pin comment hunks to post as suggested changes and which
       # suggestions no longer apply. Read-only. Runs on every pull request run,
@@ -255,6 +274,7 @@ jobs:
           OUTCOME_SHFMT: ${{ steps.shfmt.outcome }}
           OUTCOME_TESTS: ${{ steps.tests.outcome }}
           OUTCOME_MDFORMAT: ${{ steps.mdformat.outcome }}
+          OUTCOME_NIX: ${{ steps.nix.outcome }}
           OUTCOME_SUGGESTIONS: ${{ steps.suggestions.outcome }}
           LINT_DIR: ${{ runner.temp }}/lint
           MAX_OUTPUT_CHARS: "12000"

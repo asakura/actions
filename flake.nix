@@ -8,9 +8,10 @@
   # One file per tool: nix/packages/<name>.nix is the package <name> and
   # nix/modules/home-manager/<name>.nix is the Home Manager module <name>.
   # homeModules.default imports every module; each stays off until its own
-  # enable option is set.
+  # enable option is set. checks is every package, so `nix flake check` builds
+  # them for the host system and evaluates them for the others.
   outputs =
-    { nixpkgs, ... }:
+    { self, nixpkgs, ... }:
     let
       lib = nixpkgs.lib;
       systems = [
@@ -33,6 +34,8 @@
       packages = forEachSystem (
         system: lib.mapAttrs (_: file: nixpkgs.legacyPackages.${system}.callPackage file { }) packageFiles
       );
+
+      checks = forEachSystem (system: self.packages.${system});
 
       homeModules = moduleFiles // {
         default.imports = lib.attrValues moduleFiles;
