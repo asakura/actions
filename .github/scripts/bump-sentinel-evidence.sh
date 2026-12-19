@@ -18,8 +18,10 @@
 # The Nix input NixOS/nixpkgs is not diffed: a range of it is too large for the
 # model or a person to read, so it passes on Gate 2 (ahead of the old revision)
 # and the repository's own checks, and the evidence only says it was not diffed.
-# Output "file" is the path. Evidence that cannot be collected, or that is over
-# the limit, fails the step: it is never cut to fit.
+# Output "file" is the path; output "diff" is true when the evidence holds a
+# diff, false when nothing that runs changed (only nixpkgs, or only excluded
+# files), so that nothing is sent to the model. Evidence that cannot be
+# collected, or that is over the limit, fails the step: it is never cut to fit.
 set -euo pipefail
 
 : "${BUMPS:?BUMPS is required}"
@@ -74,3 +76,9 @@ if ((bytes > MAX_EVIDENCE_BYTES)); then
 fi
 
 echo "file=${evidence}" | tee -a "${GITHUB_OUTPUT}"
+# Only a diff header starts a line with "diff ": a changed line starts with +, - or a space.
+if grep -q '^diff ' "${evidence}"; then
+    echo "diff=true" | tee -a "${GITHUB_OUTPUT}"
+else
+    echo "diff=false" | tee -a "${GITHUB_OUTPUT}"
+fi

@@ -79,3 +79,6 @@ jobs:
 
     # actionlint rejects the `$/` self-repository syntax, so use `./`.
     uses: ./.github/workflows/bump-sentinel.yml # zizmor: ignore[self-repository]
+
+    secrets:
+      anthropic-api-key: ${{ secrets.ANTHROPIC_API_KEY }} # never used here: the author gate stops the run first
