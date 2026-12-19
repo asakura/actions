@@ -18,8 +18,9 @@ paths:
       # actionlint 1.7.12 doesn't know the job.workflow_* properties
       # (rhysd/actionlint#707).
       - 'property "workflow_(ref|sha)" is not defined in object type'
-      # gh-aw's generated jobs set a key actionlint's job schema doesn't list.
+      # gh-aw's generated jobs set keys actionlint's schema doesn't list.
       - 'unexpected key "cache-mode" for "job" section'
+      - 'unexpected key "queue" for "concurrency" section'
       # The generated scripts are not written to this repository's shellcheck
       # style (--enable=all).
       - 'shellcheck reported issue in this script'
