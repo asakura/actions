@@ -18,7 +18,11 @@
 # ecosystem, and flake.nix, exit 1 as an unsupported ecosystem. Both versions
 # of each file come from the contents API, at the merge base and at the head,
 # so the pull request is never checked out. The merge base is where the pull
-# request branched off, which BASE_SHA may be ahead of.
+# request branched off, which BASE_SHA may be ahead of. A changed Cargo.toml
+# needs a changed Cargo.lock in the same pull request, and a changed mix.exs a
+# changed mix.lock (a workspace or umbrella keeps its lockfile in another
+# directory, so any lockfile of the ecosystem counts): without it a new
+# requirement resolves to no reviewed version, and no bump is listed for it.
 set -euo pipefail
 
 : "${PR_NUMBER:?PR_NUMBER is required}"
@@ -42,6 +46,7 @@ files=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/files" 
     --jq '.[] | [.status, .filename] | @tsv')
 
 failed=false
+changed=" "
 
 while IFS=$'\t' read -r status file; do
     if [[ ${status} != modified ]]; then
@@ -70,6 +75,8 @@ while IFS=$'\t' read -r status file; do
             ;;
     esac
 
+    changed+="${file##*/} "
+
     fetch "${file}" "${merge_base}" "${work}/base"
     fetch "${file}" "${HEAD_SHA}" "${work}/head"
 
@@ -78,6 +85,15 @@ while IFS=$'\t' read -r status file; do
         failed=true
     fi
 done <<<"${files}"
+
+for pair in Cargo.toml:Cargo.lock mix.exs:mix.lock; do
+    manifest=${pair%%:*}
+    lockfile=${pair##*:}
+    if [[ ${changed} == *" ${manifest} "* && ${changed} != *" ${lockfile} "* ]]; then
+        echo "::error::${manifest} changed without ${lockfile}; human review required"
+        failed=true
+    fi
+done
 
 if [[ ${failed} == true ]]; then
     exit 1
