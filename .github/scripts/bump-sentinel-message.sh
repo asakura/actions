@@ -13,7 +13,7 @@
 # files that the others change.
 # The evidence sits between two lines that carry
 # a random token, so text inside it cannot close the block; the system prompt
-# (.github/bump-sentinel-prompt.txt) tells the model the block is untrusted data.
+# (bump-sentinel-prompt.sh) tells the model the block is untrusted data.
 set -euo pipefail
 
 usage="usage: $0 EVIDENCE_FILE PART PARTS"

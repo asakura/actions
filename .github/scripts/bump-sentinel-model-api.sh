@@ -10,8 +10,7 @@
 # Runner: RUNNER_TEMP.
 # Prints the model's reply text on stdout: the model's answer as written,
 # which bump-sentinel-reply.sh checks. Sends the system prompt
-# (.github/bump-sentinel-prompt.txt, one level above this script) and the
-# message in one request to POST /v1/messages. The request has no tools: the
+# (bump-sentinel-prompt.sh MESSAGE_FILE) and the message in one request to POST /v1/messages. The request has no tools: the
 # model reads text and answers with JSON, nothing else. Structured outputs
 # (output_config.format, schema .github/bump-sentinel-schema.json) make the
 # reply follow the schema; the reply is checked again, because the schema is a
@@ -35,9 +34,11 @@ here=$(dirname "$0")
 request="${RUNNER_TEMP}/bump-sentinel-request.json"
 response="${RUNNER_TEMP}/bump-sentinel-response.json"
 
+system=$("${here}/bump-sentinel-prompt.sh" "${message_file}")
+
 jq -n \
     --arg model "${MODEL}" \
-    --rawfile system "${here}/../bump-sentinel-prompt.txt" \
+    --arg system "${system}" \
     --rawfile message "${message_file}" \
     --slurpfile schema "${here}/../bump-sentinel-schema.json" \
     '{

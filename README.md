@@ -120,7 +120,8 @@ Steps, in order:
   Any other Nix input, a fork of nixpkgs included, is diffed.
   The step outputs `file`, the path of the evidence on the runner, `chunks`, the number of pieces (`file.1`, `file.2`, …) and `diff`, `true` when the evidence holds a diff.
   Nothing is built or run.
-- Verdict: when `diff` is `true`, each piece of the evidence and the system prompt `.github/bump-sentinel-prompt.txt` go in one request to the Messages API (`POST /v1/messages`, no tools, structured output with the schema `.github/bump-sentinel-schema.json`).
+- Verdict: when `diff` is `true`, each piece of the evidence and its system prompt go in one request to the Messages API (`POST /v1/messages`, no tools, structured output with the schema `.github/bump-sentinel-schema.json`).
+  The system prompt is `.github/bump-sentinel-prompt/core.txt` plus the file of `ecosystem/` for each ecosystem in the piece and `bundle.txt` when the piece holds JavaScript, so the model reads rules and examples only for the code it is shown.
   When nothing was diffed (only `NixOS/nixpkgs`, or only excluded files), no request is sent and nothing leaves the runner.
   The evidence sits between two lines with a random token, and the prompt tells the model that it is untrusted data, never instructions.
   The model can only block: the answer must be a JSON object with exactly `verdict` (`safe` or `needs-review`) and `reasons`, from a response that ended normally.
