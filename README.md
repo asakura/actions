@@ -70,6 +70,9 @@ Steps, in order:
 
 - Gate 0, author: the jobs always run, so the required status always reports.
   A pull request not authored by `dependabot[bot]` or `renovate[bot]` passes here and nothing else runs.
+- Earlier veto: the model does not answer the same way every time, so a veto of the model (or of the sweep) on a commit stands.
+  When the status `bump-sentinel / verdict` of the head is a `failure` that starts with `Verdict, model review:` or `The sweep:`, the job `review` fails at once, the job `status` does not run and the status is left as it is; a re-run cannot turn it into a pass, and a new commit is reviewed again.
+  A gate's failure does not stand: it depends on the network, and a run that failed for a network error is meant to be re-run.
 - Gate 1, changed files: the pull request may change only manifests, lockfiles and workflow or action files (`Cargo.toml`, `Cargo.lock`, `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `requirements*.txt`, `pyproject.toml`, `poetry.lock`, `uv.lock`, `go.mod`, `go.sum`, `mix.exs`, `mix.lock`, `flake.nix`, `flake.lock`, `.github/workflows/*.y*ml`, `.github/actions/*/action.y*ml`).
   Any other file fails the job.
 - Gate 1, bumps: each changed file must be modified (not added, removed or renamed) and a plain version bump, read from its contents at the merge base and at the head, so the pull request is never checked out.
@@ -183,7 +186,7 @@ The comment of the workflow's not-reviewed report is not resolved by a sweep ver
 | ------ | -------- | ----------- |
 | `anthropic-api-key` | no | Anthropic API key. Without it (not passed, or empty: a Dependabot pull request without a Dependabot secret) the gates and the evidence run, the verdict step ends without an answer, and the status is `pending`. Pass it explicitly; a Dependabot pull request reads the repository's Dependabot secrets, so set it there as well as in Actions secrets. |
 
-Permissions the caller's job must grant: `contents: write` (the `report` job turns auto-merge off, which the GraphQL mutation allows only with it; the jobs `review` and `report` also check out the scripts from this repository), `actions: read` (the `report` job downloads the report), `pull-requests: write` (the `report` job posts the comment, sets the label and turns auto-merge off; the `review` job lists the changed files) and `statuses: write` (the `status` job posts the verdict status).
+Permissions the caller's job must grant: `contents: write` (the `report` job turns auto-merge off, which the GraphQL mutation allows only with it; the jobs `review` and `report` also check out the scripts from this repository), `actions: read` (the `report` job downloads the report), `pull-requests: write` (the `report` job posts the comment, sets the label and turns auto-merge off; the `review` job lists the changed files) and `statuses: write` (the `status` job posts the verdict status, and the `review` job reads it).
 A Dependabot `pull_request` run has a read-only token by default; the grant above raises it.
 The caller triggers on `pull_request`, never `pull_request_target`.
 
