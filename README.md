@@ -168,7 +168,7 @@ The comment of the workflow's not-reviewed report is not resolved by a sweep ver
 | --------- | ----- | --------------- |
 | cargo | `Cargo.lock`, `Cargo.toml` | In `Cargo.lock`, packages whose version changed, all from the crates.io registry, one version per crate; in `Cargo.toml`, only dependency requirements differ. |
 | Hex | `mix.lock`, `mix.exs` | In `mix.lock`, lines of Hex packages from `hexpm` whose version and checksums changed together; in `mix.exs`, only the requirement string of dependency tuples differs. |
-| Nix | `flake.lock` | Only the `rev`, `narHash` and `lastModified` of `github` inputs differ. |
+| Nix | `flake.lock` | Only the `rev`, `narHash` and `lastModified` of `github` inputs without a `host` differ (the name is then a repository on github.com, so `NixOS/nixpkgs` is the official one). |
 | github-actions | `.github/workflows/*`, `.github/actions/*/action.*` | Only SHA-pinned `uses:` lines differ, in the SHA and in a comment of the form `# v<major>[.<minor>[.<patch>]]`. |
 
 `package.json`, `requirements*.txt`, `go.mod` and the other files allowed by Gate 1, changed files, and `flake.nix`, have no script and fail as an unsupported ecosystem.

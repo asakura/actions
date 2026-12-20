@@ -9,7 +9,9 @@
 #   {"ecosystem": "nix", "name": "owner/repo", "old": "<rev>", "new": "<rev>"}
 # Once the "rev", "narHash" and "lastModified" of every locked input are left
 # out, the two files must be equal: no input added or removed, no other field
-# changed. A changed input must be of type "github"; any other type exits 1.
+# changed. A changed input must be of type "github" and have no "host": the
+# name is owner/repo on github.com, which is where its code is fetched from and
+# what makes NixOS/nixpkgs the official repository. Anything else exits 1.
 set -euo pipefail
 
 usage="usage: $0 BASE HEAD"
@@ -32,6 +34,8 @@ jq -n -c --slurpfile base "${base}" --slurpfile head "${head}" '
   | select(.value.locked and .value.locked.rev != $old[.key].locked.rev)
   | if .value.locked.type != "github" then
       error("\(.key): locked type is not github")
+    elif .value.locked | has("host") then
+      error("\(.key): locked host \(.value.locked.host) is not github.com")
     else
       {ecosystem: "nix", name: "\(.value.locked.owner)/\(.value.locked.repo)",
        old: $old[.key].locked.rev, new: .value.locked.rev}
