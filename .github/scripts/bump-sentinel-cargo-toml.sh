@@ -10,7 +10,9 @@
 # depth (workspace and target tables included), a requirement string, or the
 # "version" key of a dependency table, is blanked in both files before they
 # are compared. Any other difference, such as a new dependency, a new key or
-# a changed feature list, exits 1.
+# a changed feature list, exits 1. A new requirement with no upper bound ("*",
+# or ">" and ">=" without a "<") also exits 1: the lockfile pins the version
+# that is reviewed, but the requirement would let any later release in.
 set -euo pipefail
 
 usage="usage: $0 BASE HEAD"
@@ -44,4 +46,13 @@ jq -n -e \
           else . end)
       else . end);
 
-  ($base[0] | normalize) == ($head[0] | normalize)' >/dev/null
+  def requirements:
+    [.. | objects | to_entries[]
+      | select((.key | IN("dependencies", "dev-dependencies", "build-dependencies")) and (.value | type == "object"))
+      | .value[]
+      | if type == "string" then . elif type == "object" and (.version | type == "string") then .version else empty end];
+
+  def open_ended: test("^\\s*\\*\\s*$") or (test("^\\s*>") and (test("<") | not));
+
+  ($base[0] | normalize) == ($head[0] | normalize)
+  and ([($head[0] | requirements) - ($base[0] | requirements) | .[] | select(open_ended)] | length == 0)' >/dev/null
