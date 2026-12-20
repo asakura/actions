@@ -83,7 +83,7 @@ Steps, in order:
   A Nix input has no version: it passes when its new revision is ahead of the old one on the input's repository (compare API), which rejects a rewound branch, a force-push and unrelated history.
   It says nothing about how much changed or whether the commits are safe.
 - Gate 3, registry: for cargo and Hex bumps, the registry must show no change in who publishes or how the package builds.
-  A cargo bump fails when the new version is yanked, was published by a different account than the old one (a release made by trusted publishing has no account, which counts as a different publisher from an account), or adds a build script or becomes a proc macro, read from the `Cargo.toml` in the `.crate` archive.
+  A cargo bump fails when the new version is yanked, was published by a different account (compared by id, not login) than the old one (a release made by trusted publishing has no account, which counts as a different publisher from an account), or adds a build script or becomes a proc macro, read from the `Cargo.toml` in the `.crate` archive.
   A Hex bump fails when the new release is retired, has a different publisher, or has different `build_tools`.
   Only metadata and `Cargo.toml` are read; no package code is built or run.
   A registry that cannot be read fails the bump.

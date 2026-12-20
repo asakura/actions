@@ -7,8 +7,9 @@
 #   NEW   version after the bump.
 # Prints one line per problem and nothing when there is none: the new version
 # is yanked; the account that published it differs from the one that published
-# the old version (none is a value: a release made by trusted publishing has
-# no account); the new version has a build script or is a proc macro and the
+# the old version, by account id, because a login can be renamed and taken by
+# someone else (none is a value: a release made by trusted publishing, or by a
+# crates.io too old to record it, has no account); the new version has a build script or is a proc macro and the
 # old one is not. crates.io asks API clients to send a User-Agent that
 # identifies the application and to stay at one request per second.
 set -euo pipefail
@@ -40,7 +41,7 @@ jq -r -n \
     --argjson old "${old_meta}" --argjson new "${new_meta}" \
     --argjson old_flags "${old_flags}" --argjson new_flags "${new_flags}" '
     (if $new.version.yanked then "the new version is yanked" else empty end),
-    (if ($old.version.published_by.login // "none") != ($new.version.published_by.login // "none")
+    (if ($old.version.published_by.id // "none") != ($new.version.published_by.id // "none")
      then "publisher changed from \($old.version.published_by.login // "none") to \($new.version.published_by.login // "none")"
      else empty end),
     (if $new_flags.build and ($old_flags.build | not) then "the new version adds a build script" else empty end),
