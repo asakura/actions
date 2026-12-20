@@ -1,0 +1,87 @@
+name: tmp sticky check
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions: {}
+jobs:
+  seed1:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" -f state=failure -f context="bump-sentinel / verdict" -f description="Verdict, model review: seeded"
+  review1:
+    needs: seed1
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      sticky: ${{ steps.sticky.outputs.sticky }}
+    permissions:
+      statuses: read
+    steps:
+      - name: Keep an earlier veto of the model
+        id: sticky
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          description=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/status" \
+            --jq '[.statuses[] | select(.context == "bump-sentinel / verdict" and .state == "failure")][0].description // empty')
+          echo "description=[${description}]"
+          if [[ ${description} == "Verdict, model review: "* || ${description} == "The sweep: "* ]]; then
+            echo "sticky=true" | tee -a "${GITHUB_OUTPUT}"
+            echo "::error::sticky"
+            exit 1
+          fi
+  status1:
+    needs: review1
+    if: ${{ !cancelled() && needs.review1.outputs.sticky != 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "status1 RAN (wrong in the sticky case)"
+  seed2:
+    needs: [review1, status1]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions:
+      statuses: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" -f state=failure -f context="bump-sentinel / verdict" -f description="Gate 1, files: seeded"
+  review2:
+    needs: seed2
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      sticky: ${{ steps.sticky.outputs.sticky }}
+    permissions:
+      statuses: read
+    steps:
+      - name: Keep an earlier veto of the model
+        id: sticky
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          description=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/status" \
+            --jq '[.statuses[] | select(.context == "bump-sentinel / verdict" and .state == "failure")][0].description // empty')
+          echo "description=[${description}]"
+          if [[ ${description} == "Verdict, model review: "* || ${description} == "The sweep: "* ]]; then
+            echo "sticky=true" | tee -a "${GITHUB_OUTPUT}"
+            exit 1
+          fi
+  status2:
+    needs: review2
+    if: ${{ !cancelled() && needs.review2.outputs.sticky != 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "status2 RAN (right in the gate case)"
