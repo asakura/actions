@@ -127,7 +127,7 @@ Steps, in order:
   `safe` passes this check only; the repository's own checks still have to pass.
   The evidence of a pull request leaves the runner for the Anthropic API, after the redaction above.
 
-Not reviewed: when the model could not answer, the step outputs `unreviewed=true` and writes a report, the reason and the evidence, which the job uploads as the artifact `bump-sentinel-unreviewed` (kept 7 days).
+Not reviewed: when the model could not answer, the step outputs `unreviewed=true` and writes a report, the reason and the evidence, which the job uploads as the artifact `bump-sentinel-unreviewed` (kept 7 days), and the pieces of the evidence as the artifact `bump-sentinel-evidence` (kept 7 days), which the sweep reads.
 The job `report` runs only then, when a gate or the model stopped the pull request (below), or to resolve an earlier comment:
 
 - it adds the label `bump-sentinel:unreviewed` (created when missing) and keeps one comment with the report: the reason and the evidence, cut to 65,000 characters, with the full text in the artifact;
@@ -149,8 +149,10 @@ List the marked pull requests of an owner with `gh search prs --owner OWNER --st
 Sweep: `.github/scripts/bump-sentinel-sweep.sh OWNER MODEL` reviews the marked pull requests of an owner that Dependabot or Renovate opened, from a machine where `claude` is logged in (run it on a timer).
 Before that, `bump-sentinel-sweep-clear.sh` posts the success verdict on open pull requests that neither bot opened, when GitHub holds their runs for approval (runs are `action_required`, as for a pull request a workflow opened with `GITHUB_TOKEN`): the workflow never starts for them, so the required status would never report.
 It posts only where the base branch requires `bump-sentinel / verdict`, the author is not Dependabot or Renovate and the head has no status of that context; it never approves a run.
-For each marked pull request, `bump-sentinel-sweep-pr.sh` runs the same gate, evidence and message scripts as the workflow, with `bump-sentinel-model-claude.sh` in place of the Messages API call (`claude --print` with no tools, MCP servers, slash commands or settings, in an empty directory).
-It needs `gh`, `jq`, `curl`, `python3`, `esbuild` and `claude` on the `PATH`, and `gh` logged in with `repo` scope.
+For each marked pull request, `bump-sentinel-sweep-pr.sh` runs the same gate and message scripts as the workflow, with `bump-sentinel-model-claude.sh` in place of the Messages API call (`claude --print` with no tools, MCP servers, slash commands or settings, in an empty directory).
+It does not collect the evidence again: it reads the pieces that the run which posted the `pending` status uploaded as the artifact `bump-sentinel-evidence` (kept 7 days), after checking that the run is of the head commit.
+A pull request whose artifact has expired is skipped; re-running the workflow uploads it again.
+It needs `gh`, `jq`, `curl`, `python3` and `claude` on the `PATH`, and `gh` logged in with `repo` scope.
 It touches only a pull request whose head still has the status `bump-sentinel / verdict` as `pending`, and only if the head is unchanged when it writes:
 
 - `safe`: the status becomes `success`, the label is removed and auto-merge is armed with `--rebase`.
@@ -170,7 +172,7 @@ Every option except `onFailure` is required:
 
 The timer is `Persistent`, so a run missed while the machine was off or the user logged out happens at the next start of the user manager.
 
-The gate order, `MAX_EVIDENCE_BYTES`, `MAX_TOTAL_EVIDENCE_BYTES`, `MAX_UNIT_BYTES` and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`, and the context and the bot list of gate 0 in `bump-sentinel-sweep-clear.sh`; keep them in step with the workflow.
+The gate order and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`, and the context and the bot list of gate 0 in `bump-sentinel-sweep-clear.sh`; keep them in step with the workflow.
 The comment of the workflow's not-reviewed report is not resolved by a sweep verdict.
 
 | Ecosystem | Files | A plain bump is |
