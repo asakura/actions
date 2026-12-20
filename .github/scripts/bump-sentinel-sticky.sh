@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 # Fail when an earlier run or the sweep vetoed this head commit by the model.
 #
 # Usage: bump-sentinel-sticky.sh
