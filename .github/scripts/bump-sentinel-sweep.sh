@@ -9,7 +9,9 @@
 # Takes the open pull requests of OWNER that dependabot or renovate opened and
 # bump-sentinel labelled bump-sentinel:unreviewed (a person's pull request
 # with that label is never touched), and reviews each with
-# bump-sentinel-sweep-pr.sh. Exits 1 when any of them got no answer from claude.
+# bump-sentinel-sweep-pr.sh. First it posts the success verdict on pull requests
+# that no bot opened and GitHub held for approval (bump-sentinel-sweep-clear.sh).
+# Exits 1 when any step got no answer from claude or failed.
 set -euo pipefail
 
 if [[ $# -ne 2 ]]; then
@@ -22,6 +24,7 @@ model=$2
 here=$(realpath "$(dirname "$0")")
 
 failed=0
+"${here}/bump-sentinel-sweep-clear.sh" "${owner}" || failed=1
 for author in app/dependabot app/renovate; do
     pulls=$(gh search prs --owner "${owner}" --state open --author "${author}" \
         --label 'bump-sentinel:unreviewed' --json repository,number \

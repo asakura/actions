@@ -131,7 +131,9 @@ The report is the evidence of a dependency, so it is text from outside: it is po
 List the marked pull requests of an owner with `gh search prs --owner OWNER --state open --label "bump-sentinel:unreviewed"`.
 
 Sweep: `.github/scripts/bump-sentinel-sweep.sh OWNER MODEL` reviews the marked pull requests of an owner that Dependabot or Renovate opened, from a machine where `claude` is logged in (run it on a timer).
-For each one, `bump-sentinel-sweep-pr.sh` runs the same gate, evidence and message scripts as the workflow, with `bump-sentinel-model-claude.sh` in place of the Messages API call (`claude --print` with no tools, MCP servers, slash commands or settings, in an empty directory).
+Before that, `bump-sentinel-sweep-clear.sh` posts the success verdict on open pull requests that neither bot opened, when GitHub holds their runs for approval (runs are `action_required`, as for a pull request a workflow opened with `GITHUB_TOKEN`): the workflow never starts for them, so the required status would never report.
+It posts only where the base branch requires `bump-sentinel / verdict`, the author is not Dependabot or Renovate and the head has no status of that context; it never approves a run.
+For each marked pull request, `bump-sentinel-sweep-pr.sh` runs the same gate, evidence and message scripts as the workflow, with `bump-sentinel-model-claude.sh` in place of the Messages API call (`claude --print` with no tools, MCP servers, slash commands or settings, in an empty directory).
 It needs `gh`, `jq`, `curl`, `python3`, `esbuild` and `claude` on the `PATH`, and `gh` logged in with `repo` scope.
 It touches only a pull request whose head still has the status `bump-sentinel / verdict` as `pending`, and only if the head is unchanged when it writes:
 
@@ -152,7 +154,7 @@ Every option except `onFailure` is required:
 
 The timer is `Persistent`, so a run missed while the machine was off or the user logged out happens at the next start of the user manager.
 
-The gate order, `MAX_EVIDENCE_BYTES`, `MAX_TOTAL_EVIDENCE_BYTES`, `MAX_UNIT_BYTES` and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`; keep them in step with the workflow.
+The gate order, `MAX_EVIDENCE_BYTES`, `MAX_TOTAL_EVIDENCE_BYTES`, `MAX_UNIT_BYTES` and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`, and the context and the bot list of gate 0 in `bump-sentinel-sweep-clear.sh`; keep them in step with the workflow.
 The comment of the workflow's not-reviewed report is not resolved by a sweep verdict.
 
 | Ecosystem | Files | A plain bump is |
