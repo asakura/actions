@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 # Review one pull request that bump-sentinel held as pending, with Claude Code,
 # and settle its verdict status.
 #

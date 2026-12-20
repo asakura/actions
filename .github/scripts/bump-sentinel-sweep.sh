@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 # Review the dependency-bot pull requests that bump-sentinel held as pending.
 #
 # Usage: bump-sentinel-sweep.sh OWNER MODEL

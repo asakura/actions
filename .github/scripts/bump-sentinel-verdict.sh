@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 # Ask a model whether the changed code of a dependency update is safe to merge.
 #
 # Usage: bump-sentinel-verdict.sh
