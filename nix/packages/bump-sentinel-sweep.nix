@@ -7,9 +7,6 @@
   bash,
   coreutils,
   curl,
-  diffutils,
-  findutils,
-  gawk,
   gnugrep,
   gnused,
   gnutar,
@@ -33,9 +30,6 @@ writeShellApplication {
     bash
     coreutils
     curl
-    diffutils
-    findutils
-    gawk
     gnugrep
     gnused
     gnutar
