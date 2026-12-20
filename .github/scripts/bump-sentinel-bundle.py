@@ -89,14 +89,15 @@ def digest(text: str) -> str:
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def add_unit(units: dict[str, str], key: str, text: str) -> None:
-    """Add a unit; a key that is taken gets a number, so no text is lost."""
+def add_unit(units: dict[str, str], key: str, text: str) -> str:
+    """Add a unit and return its key; a key that is taken gets a number, so no text is lost."""
     unique = key
     count = 1
     while unique in units:
         count += 1
         unique = f"{key}#{count}"
     units[unique] = text
+    return unique
 
 
 def unwrap(body: str) -> str:
@@ -133,13 +134,13 @@ def explode(
     """Split text into units, and the units into units again while they are bundles."""
     parts = MODULE.split(text)
     if len(parts) > 4:
-        add_unit(units, prefix + "head", parts[0])
+        scope[add_unit(units, prefix + "head", parts[0])] = prefix
         for index in range(1, len(parts), 2):
             module_id, body = parts[index], parts[index + 1]
             if index + 2 >= len(parts):
                 body, *tail = BUNDLE_TAIL.split(body, maxsplit=1)
                 if tail:
-                    add_unit(units, prefix + "tail", tail[0])
+                    scope[add_unit(units, prefix + "tail", tail[0])] = prefix
             key = f"{prefix}m{module_id}/"
             before = set(units)
             explode(unwrap(body), key, units, groups, scope)
