@@ -81,6 +81,15 @@ check "a require of another module is a note, not a unit" \
     $'bundle: b.js has 5 units, 5 before; 0 to read, 0 removed\nrequires: b.js unit m100/ requires now [\'m300/\'], before [\'m200/\']\nold: \nnew: ' \
     reduce "${tmp}/three.js" "${tmp}/new.js" 250000
 
+# Two calls that swap their targets print the same text.
+pair=$'const a = __nccwpck_require__(200);\nconst b = __nccwpck_require__(300);\nmodule.exports = [a, b];'
+webpack "${tmp}/pair.js" "${tail}" 100 "${pair}" 200 "${one}" 300 "${two}"
+swapped=$'const a = __nccwpck_require__(300);\nconst b = __nccwpck_require__(200);\nmodule.exports = [a, b];'
+webpack "${tmp}/new.js" "${tail}" 100 "${swapped}" 200 "${one}" 300 "${two}"
+check "requires that swap their targets are a note" \
+    $'bundle: b.js has 5 units, 5 before; 0 to read, 0 removed\nrequires: b.js unit m100/ requires the same modules in another order or count\nold: \nnew: ' \
+    reduce "${tmp}/pair.js" "${tmp}/new.js" 250000
+
 webpack "${tmp}/strings.js" "${tail}" '"./a.js"' "${add/200/\"./b.js\"}" '"./b.js"' "${one}" '"./c.js"' "${two}"
 webpack "${tmp}/new.js" "${tail}" '"./a.js"' "${add/200/\"./c.js\"}" '"./b.js"' "${one}" '"./c.js"' "${two}"
 check "a require by string id is compared too" \

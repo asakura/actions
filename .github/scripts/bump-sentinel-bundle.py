@@ -349,6 +349,8 @@ def require_notes(old: Bundle, new: Bundle, pairs: dict[str, str]) -> list[str]:
 
     A target is the content of the unit or units of that module; a module that
     holds copies counts as one. A require of a module that is new counts as new.
+    The requires are compared in the order of the code, because the printed code
+    names no module: two calls that swap their targets print the same.
     """
 
     def old_form(key: str) -> str:
@@ -368,9 +370,12 @@ def require_notes(old: Bundle, new: Bundle, pairs: dict[str, str]) -> list[str]:
             continue
         now = [(new_target(key, i), f"m{i}/") for i in required_ids(new.raw[key])]
         before = [(old_target(pairs[key], i), f"m{i}/") for i in required_ids(old.raw[pairs[key]])]
-        if sorted(t for t, _ in now) == sorted(t for t, _ in before):
+        if [t for t, _ in now] == [t for t, _ in before]:
             continue
         now_set, before_set = {t for t, _ in now}, {t for t, _ in before}
+        if now_set == before_set:
+            notes.append(f"{key} requires the same modules in another order or count")
+            continue
         added = [name for t, name in now if t not in before_set] or ["nothing new"]
         dropped = [name for t, name in before if t not in now_set] or ["nothing less"]
         notes.append(f"{key} requires now {added}, before {dropped}")
