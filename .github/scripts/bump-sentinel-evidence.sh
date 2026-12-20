@@ -3,8 +3,8 @@
 #
 # Usage: bump-sentinel-evidence.sh
 # Env:
-#   BUMPS  JSON array of {"ecosystem", "name", "old", "new"}, the bumps output
-#          of bump-sentinel-bumps.sh.
+#   BUMPS  JSON array of {"ecosystem", "name", "old", "new"} (an action also has
+#          "old_sha" and "new_sha"), the bumps output of bump-sentinel-bumps.sh.
 #   GH_TOKEN  token that can read the repositories of actions and Nix inputs;
 #          passed through to bump-sentinel-fetch-github.sh.
 #   MAX_EVIDENCE_BYTES  the largest piece of evidence one model call gets, in
@@ -15,7 +15,10 @@
 #          to bump-sentinel-evidence-tree.sh.
 # Runner: RUNNER_TEMP, GITHUB_OUTPUT.
 # Fetches both versions of each bump with bump-sentinel-fetch-cargo.sh, -hex.sh
-# or -github.sh (a Nix input is a GitHub repository too), reduces them to the
+# or -github.sh (a Nix input is a GitHub repository too). An action is fetched
+# by the SHA it is pinned to, not by its tag, and the new SHA must be the commit
+# the new tag points to (bump-sentinel-verify-pin.sh): what is reviewed is what
+# runs. Only the new side is checked: the old one is already merged. reduces them to the
 # changed code with bump-sentinel-evidence-tree.sh, redacts the result with
 # bump-sentinel-redact.sh and writes it to $RUNNER_TEMP. Commit messages,
 # release notes and documentation are not collected. Nothing is built or run.
@@ -50,10 +53,12 @@ sources=$(jq -r '
     | .[] | [.ecosystem,
              (if .ecosystem == "nix" and .name == "NixOS/nixpkgs" then "trusted"
               else $source[.ecosystem] // error("no evidence source for \(.ecosystem)") end),
-             .name, .old, .new] | @tsv' <<<"${BUMPS}")
+             .name, .old, .new,
+             (if .ecosystem == "github-actions" then .old_sha else .old end),
+             (if .ecosystem == "github-actions" then .new_sha else .new end)] | @tsv' <<<"${BUMPS}")
 
 if [[ -n ${sources} ]]; then
-    while IFS=$'\t' read -r ecosystem source name old new; do
+    while IFS=$'\t' read -r ecosystem source name old new old_ref new_ref; do
         if [[ ${source} == trusted ]]; then
             printf '## %s %s %s -> %s\nnot diffed: %s is a trusted input\n' "${ecosystem}" "${name}" "${old}" "${new}" "${name}" >>"${raw}"
             continue
@@ -62,7 +67,8 @@ if [[ -n ${sources} ]]; then
         # set -e does not apply inside the group of an `if`, so && stops it.
         if ! {
             echo "## ${ecosystem} ${name} ${old} -> ${new}" &&
-                "${here}/bump-sentinel-fetch-${source}.sh" "${name}" "${old}" "${new}" "${work}" &&
+                { [[ ${ecosystem} != github-actions ]] || "${here}/bump-sentinel-verify-pin.sh" "${name}" "${new}" "${new_ref}"; } &&
+                "${here}/bump-sentinel-fetch-${source}.sh" "${name}" "${old_ref}" "${new_ref}" "${work}" &&
                 "${here}/bump-sentinel-evidence-tree.sh" "${ecosystem}" "${name}" "${work}" "${MAX_UNIT_BYTES}"
         } >>"${raw}"; then
             echo "::error::${ecosystem} ${name} ${old} -> ${new}: the changes could not be collected; human review required"
