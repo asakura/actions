@@ -25,9 +25,12 @@ here=$(realpath "$(dirname "$0")")
 
 failed=0
 "${here}/bump-sentinel-sweep-clear.sh" "${owner}" || failed=1
-for author in app/dependabot app/renovate; do
+# shellcheck source=bump-sentinel-constants.sh
+source "${here}/bump-sentinel-constants.sh"
+for bot in "${dependency_bots[@]}"; do
+    author=app/${bot}
     pulls=$(gh search prs --owner "${owner}" --state open --author "${author}" \
-        --label 'bump-sentinel:unreviewed' --json repository,number \
+        --label "${label}" --json repository,number \
         --jq '.[] | "\(.repository.nameWithOwner) \(.number)"')
     while read -r repository number; do
         [[ -n ${repository} ]] || continue

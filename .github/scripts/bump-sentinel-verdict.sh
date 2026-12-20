@@ -112,6 +112,8 @@ fi
 } >>"${GITHUB_STEP_SUMMARY}"
 reasons="${RUNNER_TEMP}/bump-sentinel-reasons.txt"
 jq -r '.reasons[]' "${verdict}" >"${reasons}"
-"${here}/bump-sentinel-veto.sh" "Verdict, model review" "${reasons}"
+# shellcheck source=bump-sentinel-constants.sh
+source "${here}/bump-sentinel-constants.sh"
+"${here}/bump-sentinel-veto.sh" "${model_gate}" "${reasons}"
 echo "::error::the model asks for human review; the reasons are in the job summary"
 exit 1

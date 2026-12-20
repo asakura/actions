@@ -11,10 +11,9 @@
 # (runs are action_required, for example one a workflow opened with
 # GITHUB_TOKEN), so the head has no status and the required check never
 # reports. This script posts the same status for such a pull request: only
-# when the base branch requires the context, the author is not one of the two
-# bots (gate 0's list, repeated here; keep them in step) and the head has no
-# status of that context. The context string and the bot list must match the
-# workflow. A pull request of a dependency bot is never touched.
+# when the base branch requires the context, the author is not a dependency bot
+# (bump-sentinel-constants.sh) and the head has no status of that context. A
+# pull request of a dependency bot is never touched.
 set -euo pipefail
 
 usage="usage: $0 OWNER"
@@ -23,11 +22,14 @@ if [[ $# -ne 1 ]]; then
     exit 2
 fi
 owner=${1:?${usage}}
-context='bump-sentinel / verdict'
+here=$(dirname "$0")
+# shellcheck source=bump-sentinel-constants.sh
+source "${here}/bump-sentinel-constants.sh"
+bot_authors=$(printf 'app/%s\n' "${dependency_bots[@]}" | jq -R . | paste -sd, -)
 
 pulls=$(gh search prs --owner "${owner}" --state open --limit 1000 --json repository,number,author \
-    --jq '.[] | select(.author.login | IN("app/dependabot", "app/renovate") | not)
-          | "\(.repository.nameWithOwner) \(.number)"')
+    --jq ".[] | select(.author.login | IN(${bot_authors}) | not)
+          | \"\(.repository.nameWithOwner) \(.number)\"")
 
 while read -r repository number; do
     [[ -n ${repository} ]] || continue

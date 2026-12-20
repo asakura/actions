@@ -18,7 +18,8 @@ set -euo pipefail
 : "${UNREVIEWED:?UNREVIEWED is required}"
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 
-label='bump-sentinel:unreviewed'
+# shellcheck source=bump-sentinel-constants.sh
+source "$(dirname "$0")/bump-sentinel-constants.sh"
 
 current_sha=$(gh api "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}" --jq '.head.sha')
 if [[ ${current_sha} != "${HEAD_SHA}" ]]; then
