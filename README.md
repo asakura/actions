@@ -85,6 +85,7 @@ Steps, in order:
 - Gate 3, registry: for cargo and Hex bumps, the registry must show no change in who publishes or how the package builds.
   A cargo bump fails when the new version is yanked, was published by a different account (compared by id, not login) than the old one (a release made by trusted publishing has no account, which counts as a different publisher from an account), or adds a build script or becomes a proc macro, read from the `Cargo.toml` in the `.crate` archive.
   A Hex bump fails when the new release is retired, has a different publisher, or has different `build_tools`.
+  The Hex publisher is compared by username: the Hex API exposes no account id, so a renamed and re-registered username is not detected.
   Only metadata and `Cargo.toml` are read; no package code is built or run.
   A registry that cannot be read fails the bump.
   Nix and github-actions bumps pass: they have no registry, and a Nix input's repository does not change (Gate 1).
