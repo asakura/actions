@@ -117,6 +117,8 @@ if [[ sha256:${zip_sum%% *} != "${expected}" ]]; then
     exit 1
 fi
 python3 -I -m zipfile -e "${work}/evidence.zip" "${work}/evidence"
+# The artifact holds exactly the pieces FILE.1 ... FILE.N (the upload step's
+# path is FILE.*), so the number of files is the number of pieces.
 pieces=("${work}/evidence"/*)
 chunks=${#pieces[@]}
 evidence_file=${pieces[0]%.*}
