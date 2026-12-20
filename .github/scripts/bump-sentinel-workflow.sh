@@ -6,7 +6,10 @@
 #   BASE  the file before the pull request.
 #   HEAD  the file after it.
 # Prints one JSON object per bumped action:
-#   {"ecosystem": "github-actions", "name": "owner/repo", "old": "v17", "new": "v18.0.0"}
+#   {"ecosystem": "github-actions", "name": "owner/repo", "old": "v17", "new": "v18.0.0",
+#    "old_sha": "<40 hex>", "new_sha": "<40 hex>"}
+# "old" and "new" come from the comment; "old_sha" and "new_sha" are the pinned
+# commits, which are what runs.
 # The files must have the same number of lines, and a line that differs must
 # be a SHA-pinned `uses:` line (see pin-lines.sh) in both, equal except for the
 # SHA and the comment, which in both must be exactly `# v<major>[.<minor>[.<patch>]]`.
@@ -59,6 +62,7 @@ for i in "${!old[@]}"; do
       else
         {ecosystem: "github-actions", name: $old.action,
          old: ($old.comment | capture($comment).version),
-         new: ($new.comment | capture($comment).version)}
+         new: ($new.comment | capture($comment).version),
+         old_sha: $old.sha, new_sha: $new.sha}
       end'
 done

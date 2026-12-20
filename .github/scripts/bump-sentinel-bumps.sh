@@ -10,8 +10,8 @@
 #   GH_TOKEN   token with contents: read and pull-requests: read.
 # Runner: GITHUB_REPOSITORY, GITHUB_OUTPUT.
 # Outputs:
-#   bumps  JSON array of {"ecosystem", "name", "old", "new"}, one per bumped
-#          package or action, from the bump-sentinel-*.sh script of each file.
+#   bumps  JSON array of {"ecosystem", "name", "old", "new"} (an action also has
+#          "old_sha" and "new_sha"), one per bumped package or action, from the bump-sentinel-*.sh script of each file.
 # Every changed file must be modified, not added, removed or renamed, and must
 # be one a script handles: Cargo.toml, Cargo.lock, mix.exs, mix.lock,
 # flake.lock, and workflow or action files. A manifest or lockfile of any other
