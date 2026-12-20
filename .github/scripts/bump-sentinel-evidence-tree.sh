@@ -197,14 +197,12 @@ while IFS= read -r -d '' path; do
             reason="a multi-line string may start in ${side}"
             break
         fi
-        # A multi-line string has a line with a quote that is never closed on
-        # that line, so a line that starts like a comment can be data only in
-        # a file where some line has an odd number of quotes. Such a line
-        # that is not itself a comment (exit 3) keeps the file's comments: a
-        # quote inside a trailing comment would otherwise flip a tracker
-        # that follows the quotes from line to line. Escaped quotes and a
-        # quote character in quotes ('"') do not count; singles is 1 where
-        # ' also quotes (shell, YAML).
+        # A line that starts like a comment is data when it sits inside a
+        # multi-line string, and such a string has a line with a quote that is
+        # not closed on that line. So a file where some line has an odd number
+        # of quotes keeps its comments (awk exits 3). Escaped quotes and a
+        # quote character in quotes ('"') do not count; singles is 1 where '
+        # also quotes (shell, YAML).
         if ! awk -v marker="${marker}" -v singles="${singles}" -v count="${side}.count" '
             {
                 if ($0 ~ ("^[ \t]*" marker) && $0 !~ /^#!/) { removed++; next }
