@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 # Post the success verdict on open pull requests that no dependency bot opened.
 #
 # Usage: bump-sentinel-sweep-clear.sh OWNER

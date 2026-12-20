@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 # Add or remove the label that marks a pull request the model could not review.
 #
 # Usage: bump-sentinel-label.sh
