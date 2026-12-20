@@ -12,7 +12,7 @@
 # quota, a timeout, an error result.
 # claude runs with no tools, no MCP servers, no slash commands, no settings
 # files and no saved session, in an empty directory, with the system prompt
-# (.github/bump-sentinel-prompt.txt) in place of its own and the schema
+# (bump-sentinel-prompt.sh MESSAGE_FILE) in place of its own and the schema
 # (.github/bump-sentinel-schema.json) as its output format. An API key in the
 # environment would make claude bill the key instead of the login, so both
 # variables that carry one are removed for the call. So are GH_TOKEN and
@@ -29,7 +29,7 @@ fi
 
 message_file=$(realpath "$1")
 here=$(realpath "$(dirname "$0")/..")
-system_prompt=$(<"${here}/bump-sentinel-prompt.txt")
+system_prompt=$("$(dirname "$0")/bump-sentinel-prompt.sh" "${message_file}")
 schema=$(<"${here}/bump-sentinel-schema.json")
 
 work=$(mktemp -d)

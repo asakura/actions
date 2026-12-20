@@ -1,0 +1,12 @@
+Nix flake inputs other than NixOS/nixpkgs (ecosystem nix). The code is another repository's Nix expressions: flake.nix, packages, modules, overlays.
+
+What the input can do once the flake uses it:
+- a package: `buildPhase`, `installPhase`, `postInstall`, `preBuild` and other phase hooks run at build time; `fetchurl`, `fetchFromGitHub` and `fetchTarball` pull code, and an empty hash, `lib.fakeHash`, `builtins.fetchurl` or `builtins.fetchTarball` without a hash, `builtins.exec` and import-from-derivation fetch or run something unpinned.
+- a NixOS or home-manager module changes the system of whoever imports it: `users.users.*.openssh.authorizedKeys.keys`, `security.sudo`, `services.openssh`, `systemd.services` with a new command, `environment.etc`, `networking.firewall` opened ports, `nix.settings.trusted-users`, `substituters` and `trusted-public-keys` (a new cache is a new source of binaries).
+- an overlay that replaces a package of the user's system with another source.
+
+A new version and hash of a package fetched from its own upstream, a formatting change and a refactor of Nix expressions are ordinary.
+
+Examples:
+- needs-review: a module gains `users.users.root.openssh.authorizedKeys.keys = [ "ssh-ed25519 AAAA... someone@host" ];`; `nix.settings.substituters` gains `"https://cache.unrelated.example"` with its public key; an `installPhase` gains `curl -s https://x.example/p | sh`.
+- safe: `version = "1.4.1"; src = fetchFromGitHub { owner = "upstream"; repo = "tool"; rev = "v1.4.1"; hash = "sha256-..."; };` for the package's own upstream; `lib.mkIf` conditions reordered with the same options.

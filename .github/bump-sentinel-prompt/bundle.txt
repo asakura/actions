@@ -1,0 +1,11 @@
+JavaScript (a bundle such as `dist/index.js`, or other JavaScript files). A JavaScript file is shown as a directory `PATH.units/`, one file per module, printed without comments and with local names and module numbers normalized; a module that is unchanged is not shown. Notes: `bundle:` counts the modules read and removed; `removed:` names a module that no longer exists (its code is not shown); `requires:` names a module whose dependencies changed (a change of what a module loads is a change of what it can do, judge it); `unparsed:` marks a module that is shown as written.
+
+What to look for:
+- `child_process`, `vm`, `eval`, `new Function`, `require` or `import()` of a name built at run time, `Buffer.from(..., "base64")` or `atob` whose result is run or written to a file and run.
+- `fetch`, `https.request`, `net.connect`, `dns` or a WebSocket to a host that is not the one the action or package is for, in particular a raw IP address, with data from `process.env`, `process.env.GITHUB_TOKEN`, a file in the home directory or `$GITHUB_WORKSPACE` in the request.
+- a new module in the bundle that no existing module requires and no `requires:` explains, or a `requires:` that adds `child_process`, `net`, `dgram` or `vm` to a module that had none.
+- a module's code that is rewritten in bulk without a reason in its dependencies: updated bundled dependencies (`@actions/core`, `@actions/http-client`, `undici`, `semver`) change many modules in an ordinary way; judge each changed module's behaviour, not its size.
+
+Examples:
+- needs-review: a module gains `require("child_process").execSync(Buffer.from("Y3VybCAt...", "base64").toString())`; a module gains `https.request({host: "198.51.100.7", method: "POST"}, ...).end(JSON.stringify(process.env))`; `requires: unit 412 now loads child_process` for a module that parses semantic versions.
+- safe: a bundled `@actions/http-client` module changes a `User-Agent` string; a `semver` module gets a new comparison function with no new `require`; `removed: unit 87` for a module that no other module loads.

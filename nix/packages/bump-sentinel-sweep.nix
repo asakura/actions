@@ -19,7 +19,7 @@ let
     root = ../../.;
     fileset = lib.fileset.unions [
       ../../.github/scripts
-      ../../.github/bump-sentinel-prompt.txt
+      ../../.github/bump-sentinel-prompt
       ../../.github/bump-sentinel-schema.json
     ];
   };
