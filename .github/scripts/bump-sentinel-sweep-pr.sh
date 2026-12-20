@@ -57,7 +57,8 @@ export HEAD_SHA=${head_sha}
 BASE_SHA=$(jq -r '.base.sha' <<<"${pr}")
 export BASE_SHA
 
-status=$(gh api "repos/${repository}/commits/${head_sha}/status" -f per_page=100 \
+# `gh api -f` sends a POST unless the method is given, and this endpoint has no POST route.
+status=$(gh api "repos/${repository}/commits/${head_sha}/status" --method GET -f per_page=100 \
     --jq "[.statuses[] | select(.context == \"${context}\")][0]")
 state=$(jq -r '.state' <<<"${status}")
 if [[ ${state} != pending ]]; then
