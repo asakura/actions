@@ -71,7 +71,7 @@ while read -r repository number; do
     reopened=$(gh api "repos/${repository}/issues/${number}/events" --paginate \
         --jq '.[] | select(.event == "reopened") | .created_at' | tail -n 1)
     committed=$(gh api "repos/${repository}/commits/${head}" --jq '.commit.committer.date')
-    if [[ ${reopened} > "${committed}" ]]; then
+    if [[ ${reopened} > ${committed} ]]; then
         echo "${repository}#${number}: still missing ${missing//$'\n'/, } after a reopen"
         continue
     fi
