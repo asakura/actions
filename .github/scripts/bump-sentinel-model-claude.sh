@@ -15,7 +15,9 @@
 # (.github/bump-sentinel-prompt.txt) in place of its own and the schema
 # (.github/bump-sentinel-schema.json) as its output format. An API key in the
 # environment would make claude bill the key instead of the login, so both
-# variables that carry one are removed for the call.
+# variables that carry one are removed for the call. So are GH_TOKEN and
+# GITHUB_TOKEN: the sweep holds a GitHub token with repo scope, and claude,
+# which reads untrusted text, needs none.
 set -euo pipefail
 
 if [[ $# -ne 1 ]]; then
@@ -34,7 +36,7 @@ work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 cd "${work}"
 
-if ! output=$(env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN timeout 300 \
+if ! output=$(env -u ANTHROPIC_API_KEY -u ANTHROPIC_AUTH_TOKEN -u GH_TOKEN -u GITHUB_TOKEN timeout 300 \
     claude --print --model "${MODEL}" --tools "" --strict-mcp-config --disable-slash-commands \
     --setting-sources "" --no-session-persistence --output-format json \
     --system-prompt "${system_prompt}" --json-schema "${schema}" <"${message_file}"); then
