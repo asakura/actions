@@ -160,14 +160,14 @@ while IFS= read -r -d '' path; do
     # marker starts a comment line. openers matches a line that may open a
     # string spanning lines, where a line that starts like a comment is data.
     case "${path}" in
-        *.rs) marker='//' openers='(^|[^a-zA-Z0-9_])r#*"' ;;
-        *.ts) marker='//' openers='`' ;;
-        *.ex | *.exs) marker='#' openers='"""|'"'''"'|~[a-zA-Z][^a-zA-Z0-9 ]' ;;
-        *.toml) marker='#' openers='"""|'"'''" ;;
-        *.nix) marker='#' openers="''" ;;
-        *.sh) marker='#' openers='<<' ;;
-        *.yml | *.yaml) marker='#' openers='[|>][-+]?[0-9]*[[:space:]]*$' ;;
-        *.erl | *.hrl) marker='%' openers='$^' ;;
+        *.rs) marker='//' singles=0 openers='(^|[^a-zA-Z0-9_])r#*"|/\*' ;;
+        *.ts) marker='//' singles=0 openers='`|/\*' ;;
+        *.ex | *.exs) marker='#' singles=0 openers='"""|'"'''"'|~[a-zA-Z][^a-zA-Z0-9 ]' ;;
+        *.toml) marker='#' singles=0 openers='"""|'"'''" ;;
+        *.nix) marker='#' singles=0 openers="''" ;;
+        *.sh) marker='#' singles=1 openers='<<' ;;
+        *.yml | *.yaml) marker='#' singles=1 openers='[|>][-+]?[0-9]*[[:space:]]*$' ;;
+        *.erl | *.hrl) marker='%' singles=0 openers='$^' ;;
         *) continue ;;
     esac
 
@@ -185,21 +185,27 @@ while IFS= read -r -d '' path; do
             reason="a multi-line string may start in ${side}"
             break
         fi
-        # in_string: a " is open at the start of the line, so the line is part
-        # of a string and is kept. A file whose quotes do not pair up ends with
-        # the state open (exit 3) and keeps its comments.
-        if ! awk -v marker="${marker}" -v count="${side}.count" '
+        # A multi-line string has a line with a quote that is never closed on
+        # that line, so a line that starts like a comment can be data only in
+        # a file where some line has an odd number of quotes. Such a line
+        # that is not itself a comment (exit 3) keeps the file's comments: a
+        # quote inside a trailing comment would otherwise flip a tracker
+        # that follows the quotes from line to line. Escaped quotes and a
+        # quote character in quotes ('"') do not count; singles is 1 where
+        # ' also quotes (shell, YAML).
+        if ! awk -v marker="${marker}" -v singles="${singles}" -v count="${side}.count" '
             {
-                if (!in_string && $0 ~ ("^[ \t]*" marker) && $0 !~ /^#!/) { removed++; next }
+                if ($0 ~ ("^[ \t]*" marker) && $0 !~ /^#!/) { removed++; next }
                 code = $0
                 gsub(/\\./, "", code)
                 gsub(/\047"\047/, "", code)
-                if (gsub(/"/, "", code) % 2 == 1) { in_string = !in_string }
+                if (gsub(/"/, "", code) % 2 == 1) { odd = 1 }
+                if (singles == 1 && gsub(/\047/, "", code) % 2 == 1) { odd = 1 }
                 print
             }
-            END { print removed + 0 > count; if (in_string) { exit 3 } }
+            END { print removed + 0 > count; if (odd) { exit 3 } }
         ' "${side}/${path}" >"${side}.stripped"; then
-            reason="the quotes do not pair up in ${side}"
+            reason="a line of ${side} has an odd number of quotes"
             break
         fi
     done
