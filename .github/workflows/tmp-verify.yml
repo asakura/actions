@@ -28,3 +28,4 @@ jobs:
           if-no-files-found: error
           overwrite: true
           include-hidden-files: false
+      - run: exit 1
