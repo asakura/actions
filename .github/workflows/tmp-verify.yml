@@ -1,0 +1,32 @@
+name: tmp-verify
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+permissions: {}
+defaults:
+  run:
+    shell: bash
+jobs:
+  review:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    outputs:
+      sticky: ${{ steps.sticky.outputs.sticky }}
+    permissions:
+      statuses: read
+    steps:
+      - id: sticky
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/status" --jq '.statuses' | tee /dev/stderr
+          echo "sticky=true" | tee -a "${GITHUB_OUTPUT}"
+          exit 1
+  status:
+    needs: review
+    if: ${{ !cancelled() && needs.review.outputs.sticky != 'true' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - run: echo "status ran, result=${{ needs.review.result }}"
