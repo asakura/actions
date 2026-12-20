@@ -94,7 +94,7 @@ Steps, in order:
   In `.rs`, `.js`, `.mjs`, `.cjs`, `.ts`, `.ex`, `.exs`, `.toml`, `.nix`, `.sh`, `.yml`, `.yaml`, `.erl` and `.hrl` files, whole-line comments are removed from both versions and the count is listed as `comments: PATH removed N`.
   A changed binary file that is not an image, a font or a PDF (a `.wasm` module, a native library, an archive) cannot be read, so the evidence step fails and the status stays `pending` for a person.
   A comment after code on the same line and a block comment stay.
-  A file that may hold a multi-line string (or whose quotes do not pair up) keeps its comments and is listed as `comments: PATH kept (reason)`, because a line that starts like a comment can be data inside a string.
+  A file that may hold a multi-line string (or in which a line has an odd number of quotes, or a shell or YAML line an odd number of apostrophes) keeps its comments and is listed as `comments: PATH kept (reason)`, because a line that starts like a comment can be data inside a string.
   A symbolic link is never read.
   A `.js`, `.mjs` or `.cjs` file that differs is replaced by a directory `PATH.units/` on both sides, by `bump-sentinel-bundle.py` with esbuild: a bundle (webpack, ncc, rolldown and esbuild output, nested bundles included) is split into its modules and the code around them, each printed without comments and with local names and module numbers normalized, and a module that is the same on both sides is dropped, so a rebuilt `dist/index.js` shows only what changed.
   A module over `MAX_UNIT_BYTES` is split by top-level statement.
