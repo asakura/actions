@@ -16,8 +16,8 @@
 # (bump-sentinel-message.sh), asks the Messages API (bump-sentinel-model-api.sh)
 # and checks the reply (bump-sentinel-reply.sh). The verdict is the strictest
 # of the pieces: the first "needs-review" ends the loop. Each piece is judged
-# alone, so a change that is harmless in every piece but dangerous taken
-# together is not seen. "needs-review" exits 1, writes the reasons to the job
+# in its own call, which sees the headings and files of the other pieces but
+# not their code. "needs-review" exits 1, writes the reasons to the job
 # summary and the veto report (bump-sentinel-veto.sh). "safe" exits 0 and
 # writes nothing. When the model could not answer (no key, a failed
 # call or an answer that is not a valid verdict) the script writes the report a

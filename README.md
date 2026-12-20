@@ -104,7 +104,7 @@ Steps, in order:
   Secrets of known shapes (GitHub, Anthropic, AWS and Slack tokens) are replaced by `[REDACTED]`; the base64 lines of a PEM private key are replaced by `[REDACTED PRIVATE KEY]`, and a key header with no matching end fails the job.
   The evidence is cut only where a bump or a file starts, into pieces of at most 250,000 bytes (about 70k tokens), each sent in its own call; the total must stay within 1,000,000 bytes.
   A larger total, or a file or module that alone is over 250,000 bytes, fails the job and is never cut.
-  Each piece is judged alone, so a change that is harmless in every piece and dangerous taken together is not seen by the model.
+  Each piece is judged in its own call. A piece after the first starts with the headings and files of the other pieces (at most 100 lines, no code), so the model sees what a change is for, but code is judged only in the piece that holds it.
   The Nix input `NixOS/nixpkgs` is not diffed, because a range of it is too large for the model or a person to read: it passes on Gate 2 (ahead of the old revision) and the repository's own checks, and the evidence says `not diffed`.
   Any other Nix input, a fork of nixpkgs included, is diffed.
   The step outputs `file`, the path of the evidence on the runner, `chunks`, the number of pieces (`file.1`, `file.2`, …) and `diff`, `true` when the evidence holds a diff.
