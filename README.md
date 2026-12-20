@@ -72,6 +72,7 @@ Steps, in order:
   A pull request not authored by `dependabot[bot]` or `renovate[bot]` passes here and nothing else runs.
 - Earlier veto: the model does not answer the same way every time, so a veto of the model (or of the sweep) on a commit stands.
   When the status `bump-sentinel / verdict` of the head is a `failure` that starts with `Verdict, model review:` or `The sweep:`, the job `review` fails at once, the job `status` does not run and the status is left as it is; a re-run cannot turn it into a pass, and a new commit is reviewed again.
+  Two runs on one commit that overlap can both miss the veto of the other, so the caller sets `concurrency` with `cancel-in-progress: true` for the pull request.
   A gate's failure does not stand: it depends on the network, and a run that failed for a network error is meant to be re-run.
 - Gate 1, changed files: the pull request may change only manifests, lockfiles and workflow or action files (`Cargo.toml`, `Cargo.lock`, `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `requirements*.txt`, `pyproject.toml`, `poetry.lock`, `uv.lock`, `go.mod`, `go.sum`, `mix.exs`, `mix.lock`, `flake.nix`, `flake.lock`, `.github/workflows/*.y*ml`, `.github/actions/*/action.y*ml`).
   Any other file fails the job.
@@ -196,6 +197,10 @@ on:
     types: [opened, synchronize, reopened]
 
 permissions: {}
+
+concurrency:
+  group: bump-sentinel-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   bump-sentinel:
