@@ -1,14 +1,18 @@
 #!/usr/bin/env bash
 # Print the code that changed between DIR/old and DIR/new, without the prose.
 #
-# Usage: bump-sentinel-evidence-tree.sh ECOSYSTEM DIR MAX_UNIT_BYTES
+# Usage: bump-sentinel-evidence-tree.sh ECOSYSTEM NAME DIR MAX_UNIT_BYTES
 #   ECOSYSTEM  cargo, hex, github-actions or nix.
+#   NAME       the bumped package: owner/repo, or owner/repo/path for an action
+#              or reusable workflow in a subdirectory.
 #   DIR        directory holding the extracted trees old/ and new/.
 #   MAX_UNIT_BYTES  the largest piece of a JavaScript file kept whole.
 # For each file that differs:
 #   - a path that is documentation or never runs for whoever uses the package
 #     (see the case below) is deleted from both trees and listed as
-#     "excluded: PATH";
+#     "excluded: PATH". A bumped action or reusable workflow that lives under
+#     .github/ is code that runs for its callers, so for it the files it can
+#     reach stay: .github/scripts/, .github/actions/ and the bumped file;
 #   - a JavaScript file (*.js, *.mjs, *.cjs) is replaced on both sides by the
 #     directory PATH.units/, one file per module of the bundle and per piece
 #     of the code around the modules, with a changed module under the same
@@ -28,15 +32,23 @@
 # stays in the evidence.
 set -euo pipefail
 
-usage="usage: $0 ECOSYSTEM DIR MAX_UNIT_BYTES"
-if [[ $# -ne 3 ]]; then
+usage="usage: $0 ECOSYSTEM NAME DIR MAX_UNIT_BYTES"
+if [[ $# -ne 4 ]]; then
     echo "${usage}" >&2
     exit 2
 fi
 ecosystem=${1:?${usage}}
-dir=${2:?${usage}}
-max_unit_bytes=${3:?${usage}}
+name=${2:?${usage}}
+dir=${3:?${usage}}
+max_unit_bytes=${4:?${usage}}
 here=$(cd "$(dirname "$0")" && pwd)
+
+# The file inside the repository that a bumped action or workflow runs from,
+# when it is under .github/; empty otherwise.
+used=""
+if [[ ${ecosystem} == github-actions && ${name} =~ ^[^/]+/[^/]+/(\.github/.*)$ ]]; then
+    used=${BASH_REMATCH[1]}
+fi
 
 cd "${dir}"
 find old new \( -type f -o -type l \) -print0 | sed -z -E 's#^(old|new)/##' | sort -zu >paths
@@ -47,7 +59,8 @@ while IFS= read -r -d '' path; do
     fi
 
     case "${ecosystem}:${path}" in
-        *:*.md | *:*.markdown | *:*.rst | *:LICENSE* | *:CHANGELOG* | *:README* | *:COPYING* | *:.github/* | *:docs/* | *:doc/* | \
+        *:*.md | *:*.markdown | *:*.rst | *:LICENSE* | *:CHANGELOG* | *:README* | *:COPYING* | *:docs/* | *:doc/* | \
+            cargo:.github/* | nix:.github/* | \
             cargo:tests/* | cargo:benches/* | cargo:examples/* | cargo:src/bin/* | \
             hex:contents/LICENSE* | hex:contents/CHANGELOG* | hex:contents/README* | hex:contents/COPYING* | \
             hex:contents/.github/* | hex:contents/docs/* | hex:contents/doc/* | \
@@ -57,6 +70,13 @@ while IFS= read -r -d '' path; do
             echo "excluded: ${path}"
             rm -f "old/${path}" "new/${path}"
             continue
+            ;;
+        github-actions:.github/*)
+            if [[ -z ${used} || ! (${path} == .github/scripts/* || ${path} == .github/actions/* || ${path} == "${used}") ]]; then
+                echo "excluded: ${path}"
+                rm -f "old/${path}" "new/${path}"
+                continue
+            fi
             ;;
         *) ;;
     esac
