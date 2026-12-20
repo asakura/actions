@@ -10,23 +10,21 @@ jobs:
   review:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
-    outputs:
-      sticky: ${{ steps.sticky.outputs.sticky }}
-    permissions:
-      statuses: read
     steps:
-      - id: sticky
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/status" --jq '.statuses' | tee /dev/stderr
-          echo "sticky=true" | tee -a "${GITHUB_OUTPUT}"
-          exit 1
-  status:
-    needs: review
-    if: ${{ !cancelled() && needs.review.outputs.sticky != 'true' }}
-    runs-on: ubuntu-26.04
-    timeout-minutes: 5
-    steps:
-      - run: echo "status ran, result=${{ needs.review.result }}"
+      - run: echo x > "${RUNNER_TEMP}/a.txt"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tmp-a
+          path: ${{ runner.temp }}/a.txt
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: false
+          include-hidden-files: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tmp-b
+          path: ${{ runner.temp }}/a.txt
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+          include-hidden-files: false
