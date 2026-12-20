@@ -18,32 +18,38 @@
 # pull requests API, so no checkout of the pull request is needed.
 #
 # The author is a field the pusher writes, and the signature is checked against
-# the committer, so a person with push access who signs with their own key can
-# name a bot as the author. The gate stops unsigned commits and authors who are
-# neither a bot nor a collaborator; it does not stop someone who already has push
-# access.
+# the committer. A commit that names a bot as author must therefore also have
+# web-flow as committer: GitHub commits and signs for Renovate and Dependabot,
+# while a person who signs with their own key is the committer. The gate does not stop a person with push access who commits as
+# themselves: their commit passes as a collaborator's.
 set -euo pipefail
 
 : "${GH_TOKEN:?GH_TOKEN is required}"
 : "${PR_NUMBER:?PR_NUMBER is required}"
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 
-# author is null when the commit's email belongs to no GitHub account, so the
-# author's absence is data, not an error.
+# author and committer are null when the commit's email belongs to no GitHub
+# account, so their absence is data, not an error.
 commits=$(gh api --paginate "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/commits" \
-    --jq '.[] | [.sha[0:12], (.author.login // "no account"), .commit.verification.verified] | @tsv')
+    --jq '.[] | [.sha[0:12], (.author.login // "no account"), (.committer.login // "no account"), .commit.verification.verified] | @tsv')
 
 failed=false
 declare -A pusher
 
-while IFS=$'\t' read -r sha login verified; do
+while IFS=$'\t' read -r sha login committer verified; do
     if [[ ${verified} != true ]]; then
         echo "::error::commit ${sha} by ${login} has no signature that GitHub verifies"
         failed=true
         continue
     fi
     case "${login}" in
-        renovate\[bot\] | dependabot\[bot\] | github-actions\[bot\]) continue ;;
+        renovate\[bot\] | dependabot\[bot\] | github-actions\[bot\])
+            if [[ ${committer} != web-flow ]]; then
+                echo "::error::commit ${sha} names ${login} as author but is committed by ${committer}, not web-flow"
+                failed=true
+            fi
+            continue
+            ;;
         "no account")
             echo "::error::commit ${sha} has an author that is no GitHub account"
             failed=true
