@@ -73,6 +73,12 @@ check "a require in the tail is compared too" \
     $'bundle: b.js has 4 units, 4 before; 0 to read, 0 removed\nrequires: b.js unit tail requires now [\'m200/\'], before [\'m100/\']\nold: \nnew: ' \
     reduce "${tmp}/entry.js" "${tmp}/new.js" 250000
 
+# A module that repeats another one is not the same as before: it runs twice.
+webpack "${tmp}/new.js" "${tail}" 100 "${add}" 200 "${one}" 400 "${one}"
+check "a copy of an unchanged module is read" \
+    $'bundle: b.js has 5 units, 4 before; 1 to read, 0 removed\nold: \nnew: m400.js ' \
+    reduce "${tmp}/base.js" "${tmp}/new.js" 250000
+
 # The ids are normalized, so a require of another module is a note.
 webpack "${tmp}/three.js" "${tail}" 100 "${add}" 200 "${one}" 300 "${two}"
 rewired=${add/200/300}

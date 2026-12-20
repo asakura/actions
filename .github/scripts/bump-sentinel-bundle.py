@@ -272,15 +272,24 @@ def lines_of(text: str) -> set[str]:
 
 
 def exact_pairs(old: Bundle, new: Bundle) -> dict[str, str]:
-    """Pair each new unit with an old unit of the same form, the same key first."""
+    """Pair each new unit with an old unit of the same form, the same key first.
+
+    An old unit is paired once: a new unit that repeats it has no pair, so a
+    statement or module that now exists twice is read.
+    """
     by_form: dict[str, list[str]] = {}
     for key, form in old.same_form.items():
         by_form.setdefault(digest(form), []).append(key)
     pairs: dict[str, str] = {}
     for key, form in new.same_form.items():
-        candidates = by_form.get(digest(form))
-        if candidates:
-            pairs[key] = key if key in candidates else candidates[0]
+        candidates = by_form.get(digest(form), [])
+        if key in candidates:
+            pairs[key] = key
+            candidates.remove(key)
+    for key, form in new.same_form.items():
+        candidates = by_form.get(digest(form), [])
+        if key not in pairs and candidates:
+            pairs[key] = candidates.pop(0)
     return pairs
 
 
