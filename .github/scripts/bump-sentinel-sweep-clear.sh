@@ -41,7 +41,7 @@ while read -r repository number; do
     fi
     grep -qxF "${context}" <<<"${required}" || continue
 
-    posted=$(gh api "repos/${repository}/commits/${head}/status" --jq '.statuses[].context')
+    posted=$(gh api "repos/${repository}/commits/${head}/status" -f per_page=100 --jq '.statuses[].context')
     if grep -qxF "${context}" <<<"${posted}"; then
         continue
     fi

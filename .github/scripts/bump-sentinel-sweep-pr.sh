@@ -57,7 +57,7 @@ export HEAD_SHA=${head_sha}
 BASE_SHA=$(jq -r '.base.sha' <<<"${pr}")
 export BASE_SHA
 
-status=$(gh api "repos/${repository}/commits/${head_sha}/status" \
+status=$(gh api "repos/${repository}/commits/${head_sha}/status" -f per_page=100 \
     --jq "[.statuses[] | select(.context == \"${context}\")][0]")
 state=$(jq -r '.state' <<<"${status}")
 if [[ ${state} != pending ]]; then
