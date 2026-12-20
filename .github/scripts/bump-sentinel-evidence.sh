@@ -7,8 +7,12 @@
 #          of bump-sentinel-bumps.sh.
 #   GH_TOKEN  token that can read the repositories of actions and Nix inputs;
 #          passed through to bump-sentinel-fetch-github.sh.
-#   MAX_EVIDENCE_BYTES  the largest evidence file, in bytes, that is accepted;
-#          also passed through to bump-sentinel-fetch-github.sh.
+#   MAX_EVIDENCE_BYTES  the largest piece of evidence one model call gets, in
+#          bytes.
+#   MAX_TOTAL_EVIDENCE_BYTES  the largest evidence file, in bytes, that is
+#          accepted; also passed through to bump-sentinel-fetch-github.sh.
+#   MAX_UNIT_BYTES  the largest piece of a JavaScript file kept whole, passed
+#          to bump-sentinel-evidence-tree.sh.
 # Runner: RUNNER_TEMP, GITHUB_OUTPUT.
 # Fetches both versions of each bump with bump-sentinel-fetch-cargo.sh, -hex.sh
 # or -github.sh (a Nix input is a GitHub repository too), reduces them to the
@@ -18,15 +22,19 @@
 # The Nix input NixOS/nixpkgs is not diffed: a range of it is too large for the
 # model or a person to read, so it passes on Gate 2 (ahead of the old revision)
 # and the repository's own checks, and the evidence only says it was not diffed.
-# Output "file" is the path; output "diff" is true when the evidence holds a
+# The evidence is split into pieces of at most MAX_EVIDENCE_BYTES with
+# bump-sentinel-evidence-split.sh; output "chunks" is their number and the
+# pieces are "file".1, "file".2, and so on. Output "file" is the path; output "diff" is true when the evidence holds a
 # diff, false when nothing that runs changed (only nixpkgs, or only excluded
 # files), so that nothing is sent to the model. Evidence that cannot be
-# collected, or that is over the limit, fails the step: it is never cut to fit.
+# collected, or that is over a limit, fails the step: it is never cut to fit.
 set -euo pipefail
 
 : "${BUMPS:?BUMPS is required}"
 : "${GH_TOKEN:?GH_TOKEN is required}"
 : "${MAX_EVIDENCE_BYTES:?MAX_EVIDENCE_BYTES is required}"
+: "${MAX_TOTAL_EVIDENCE_BYTES:?MAX_TOTAL_EVIDENCE_BYTES is required}"
+: "${MAX_UNIT_BYTES:?MAX_UNIT_BYTES is required}"
 : "${RUNNER_TEMP:?RUNNER_TEMP is required}"
 : "${GITHUB_OUTPUT:?GITHUB_OUTPUT is required}"
 
@@ -55,7 +63,7 @@ if [[ -n ${sources} ]]; then
         if ! {
             echo "## ${ecosystem} ${name} ${old} -> ${new}" &&
                 "${here}/bump-sentinel-fetch-${source}.sh" "${name}" "${old}" "${new}" "${work}" &&
-                "${here}/bump-sentinel-evidence-tree.sh" "${ecosystem}" "${work}"
+                "${here}/bump-sentinel-evidence-tree.sh" "${ecosystem}" "${work}" "${MAX_UNIT_BYTES}"
         } >>"${raw}"; then
             echo "::error::${ecosystem} ${name} ${old} -> ${new}: the changes could not be collected; human review required"
             failed=true
@@ -70,12 +78,18 @@ fi
 "${here}/bump-sentinel-redact.sh" <"${raw}" >"${evidence}"
 
 bytes=$(wc -c <"${evidence}")
-if ((bytes > MAX_EVIDENCE_BYTES)); then
-    echo "::error::the evidence is ${bytes} bytes, over the limit of ${MAX_EVIDENCE_BYTES}; human review required"
+if ((bytes > MAX_TOTAL_EVIDENCE_BYTES)); then
+    echo "::error::the evidence is ${bytes} bytes, over the limit of ${MAX_TOTAL_EVIDENCE_BYTES}; human review required"
+    exit 1
+fi
+
+if ! chunks=$("${here}/bump-sentinel-evidence-split.sh" "${evidence}" "${MAX_EVIDENCE_BYTES}" "${evidence}"); then
+    echo "::error::the evidence cannot be split into pieces of ${MAX_EVIDENCE_BYTES} bytes; human review required"
     exit 1
 fi
 
 echo "file=${evidence}" | tee -a "${GITHUB_OUTPUT}"
+echo "chunks=${chunks}" | tee -a "${GITHUB_OUTPUT}"
 # Only a diff header starts a line with "diff ": a changed line starts with +, - or a space.
 if grep -q '^diff ' "${evidence}"; then
     has_diff=true

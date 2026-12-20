@@ -7,7 +7,7 @@
 #                      written there.
 #   OUTCOME_ACTIONLINT, OUTCOME_ZIZMOR, OUTCOME_PIN_COMMENTS,
 #   OUTCOME_PIN_CHANGES, OUTCOME_DEFAULTS, OUTCOME_SHELLCHECK, OUTCOME_SHFMT,
-#   OUTCOME_TESTS, OUTCOME_MDFORMAT, OUTCOME_NIX
+#   OUTCOME_MYPY, OUTCOME_PYLINT, OUTCOME_TESTS, OUTCOME_MDFORMAT, OUTCOME_NIX
 #                      steps.<id>.outcome of each check.
 #   OUTCOME_CHANGES    steps.changes.outcome.
 #   OUTCOME_SUGGESTIONS steps.suggestions.outcome.
@@ -32,6 +32,8 @@ count_findings() {
         actionlint | pin-comments | pin-changes | defaults | shellcheck) pattern='^[^:]+:[0-9]+:[0-9]+: ' ;;
         zizmor) pattern='^(error|warning|help|info|note)\[' ;;
         shfmt | mdformat) pattern='^@@ ' ;;
+        mypy) pattern='^[^:]+:[0-9]+: error: ' ;;
+        pylint) pattern='^[^:]+:[0-9]+:[0-9]+: [CRWEF][0-9]+: ' ;;
         tests) pattern='^FAIL: ' ;;
         nix) pattern='^error:' ;;
         *)
@@ -46,7 +48,7 @@ count_findings() {
     fi
 }
 
-tools=(actionlint zizmor pin-comments pin-changes defaults shellcheck shfmt tests mdformat nix)
+tools=(actionlint zizmor pin-comments pin-changes defaults shellcheck shfmt mypy pylint tests mdformat nix)
 outcomes=(
     "${OUTCOME_ACTIONLINT:?OUTCOME_ACTIONLINT is required}"
     "${OUTCOME_ZIZMOR:?OUTCOME_ZIZMOR is required}"
@@ -55,6 +57,8 @@ outcomes=(
     "${OUTCOME_DEFAULTS:?OUTCOME_DEFAULTS is required}"
     "${OUTCOME_SHELLCHECK:?OUTCOME_SHELLCHECK is required}"
     "${OUTCOME_SHFMT:?OUTCOME_SHFMT is required}"
+    "${OUTCOME_MYPY:?OUTCOME_MYPY is required}"
+    "${OUTCOME_PYLINT:?OUTCOME_PYLINT is required}"
     "${OUTCOME_TESTS:?OUTCOME_TESTS is required}"
     "${OUTCOME_MDFORMAT:?OUTCOME_MDFORMAT is required}"
     "${OUTCOME_NIX:?OUTCOME_NIX is required}"

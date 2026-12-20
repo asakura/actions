@@ -23,7 +23,7 @@ jobs:
   review:
     name: review
     runs-on: ubuntu-26.04
-    timeout-minutes: 10
+    timeout-minutes: 30
 
     # Both set only when the report job has work: the model could not answer,
     # or an earlier "not reviewed" report is still active.
@@ -55,6 +55,20 @@ jobs:
           path: bump-sentinel
           persist-credentials: false
           fetch-depth: 1
+
+      # esbuild prints the code of a bundle without its comments and names,
+      # so that a bundled action (dist/index.js) is compared module by module.
+      # The npm tarball of the official linux-x64 build, pinned by sha256.
+      - name: Install esbuild
+        if: ${{ steps.gate0.outputs.bot == 'true' }}
+        env:
+          ESBUILD_VERSION: 0.27.2
+          ESBUILD_SHA256: 4ac0a36a8573ef6b612263661e7c77343a38789485344e1875cf33a498292310
+        run: |
+          bump-sentinel/.github/scripts/install-binary.sh \
+            "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-${ESBUILD_VERSION}.tgz" \
+            "${ESBUILD_SHA256}" package/bin/esbuild esbuild "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
 
       - name: Gate 1, changed files
         if: ${{ steps.gate0.outputs.bot == 'true' }}
@@ -93,8 +107,12 @@ jobs:
           BUMPS: ${{ steps.bumps.outputs.bumps }}
           GH_TOKEN: ${{ github.token }}
           # About 70k tokens: above every patch and minor bump measured on real
-          # pull requests, far below the model's context window.
+          # pull requests, far below the model's context window. Evidence over
+          # it is sent in several calls, up to the total; a JavaScript module
+          # is kept whole up to the unit limit, a quarter of one call's.
           MAX_EVIDENCE_BYTES: "250000"
+          MAX_TOTAL_EVIDENCE_BYTES: "1000000"
+          MAX_UNIT_BYTES: "60000"
         run: bump-sentinel/.github/scripts/bump-sentinel-evidence.sh
 
       - name: Verdict, model review
@@ -102,6 +120,7 @@ jobs:
         if: ${{ steps.gate0.outputs.bot == 'true' && steps.evidence.outputs.diff == 'true' }}
         env:
           EVIDENCE_FILE: ${{ steps.evidence.outputs.file }}
+          CHUNKS: ${{ steps.evidence.outputs.chunks }}
           MODEL: ${{ inputs.model }}
           ANTHROPIC_API_KEY: ${{ secrets.anthropic-api-key }}
         run: bump-sentinel/.github/scripts/bump-sentinel-verdict.sh

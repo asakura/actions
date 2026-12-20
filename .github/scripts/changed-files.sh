@@ -11,8 +11,8 @@
 # Outputs (true/false):
 #   workflows  workflow, action, script or actionlint config files changed:
 #              run actionlint, zizmor and the pin checks on every workflow.
-#   scripts    a .github/scripts/**/*.sh file changed: run shellcheck and shfmt
-#              on every script, and every script test.
+#   scripts    a .github/scripts/**/*.sh or *.py file changed: run shellcheck,
+#              shfmt, mypy and pylint on every script, and every script test.
 #   markdown   a *.md file changed: run mdformat on every tracked Markdown
 #              file.
 #   nix        flake.nix, flake.lock or a file under nix/ changed: run nix
@@ -59,7 +59,7 @@ else
             *) ;;
         esac
         case "${file}" in
-            .github/scripts/*.sh) scripts=true ;;
+            .github/scripts/*.sh | .github/scripts/*.py) scripts=true ;;
             *) ;;
         esac
         case "${file}" in

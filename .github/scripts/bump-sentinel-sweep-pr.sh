@@ -11,7 +11,7 @@
 # Leaves the pull request alone when its status "bump-sentinel / verdict" on the
 # head commit is not pending (the sweep or a run of the workflow already
 # settled it). Otherwise it runs the gates and the evidence of bump-sentinel.yml
-# (the same scripts, in the same order; MAX_EVIDENCE_BYTES and the status
+# (the same scripts, in the same order; MAX_EVIDENCE_BYTES, MAX_TOTAL_EVIDENCE_BYTES, MAX_UNIT_BYTES and the status
 # context must match it), asks claude (bump-sentinel-model-claude.sh) and then:
 #   safe          status success, label removed, auto-merge armed (rebase): the
 #                 repository's own required checks still have to pass.
@@ -44,6 +44,8 @@ export PR_NUMBER=${number}
 export RUNNER_TEMP=${work}
 export GITHUB_OUTPUT=${work}/output
 export MAX_EVIDENCE_BYTES=250000
+export MAX_TOTAL_EVIDENCE_BYTES=1000000
+export MAX_UNIT_BYTES=60000
 export MODEL=$3
 GH_TOKEN=$(gh auth token)
 export GH_TOKEN
@@ -81,12 +83,20 @@ if [[ ${has_diff} != true ]]; then
 fi
 
 evidence_file=$(sed -n 's/^file=//p' "${GITHUB_OUTPUT}")
-"${here}/bump-sentinel-message.sh" "${evidence_file}" >"${work}/message"
-if ! reply=$("${here}/bump-sentinel-model-claude.sh" "${work}/message") ||
-    ! "${here}/bump-sentinel-reply.sh" <<<"${reply}" >"${work}/verdict"; then
-    echo "${repository}#${number}: no answer from claude; left pending"
-    exit 1
-fi
+chunks=$(sed -n 's/^chunks=//p' "${GITHUB_OUTPUT}")
+# The strictest verdict of the pieces: the first "needs-review" ends the loop
+# with its verdict in ${work}/verdict.
+for ((part = 1; part <= chunks; part++)); do
+    "${here}/bump-sentinel-message.sh" "${evidence_file}.${part}" "${part}" "${chunks}" >"${work}/message"
+    if ! reply=$("${here}/bump-sentinel-model-claude.sh" "${work}/message") ||
+        ! "${here}/bump-sentinel-reply.sh" <<<"${reply}" >"${work}/verdict"; then
+        echo "${repository}#${number}: no answer from claude for part ${part} of ${chunks}; left pending"
+        exit 1
+    fi
+    if ! jq -e '.verdict == "safe"' "${work}/verdict" >/dev/null; then
+        break
+    fi
+done
 
 if jq -e '.verdict == "safe"' "${work}/verdict" >/dev/null; then
     state=success

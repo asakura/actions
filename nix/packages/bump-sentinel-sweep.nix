@@ -8,6 +8,7 @@
   coreutils,
   curl,
   diffutils,
+  esbuild,
   findutils,
   gawk,
   gnugrep,
@@ -34,6 +35,7 @@ writeShellApplication {
     coreutils
     curl
     diffutils
+    esbuild
     findutils
     gawk
     gnugrep

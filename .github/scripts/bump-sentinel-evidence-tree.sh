@@ -1,13 +1,19 @@
 #!/usr/bin/env bash
 # Print the code that changed between DIR/old and DIR/new, without the prose.
 #
-# Usage: bump-sentinel-evidence-tree.sh ECOSYSTEM DIR
+# Usage: bump-sentinel-evidence-tree.sh ECOSYSTEM DIR MAX_UNIT_BYTES
 #   ECOSYSTEM  cargo, hex, github-actions or nix.
 #   DIR        directory holding the extracted trees old/ and new/.
+#   MAX_UNIT_BYTES  the largest piece of a JavaScript file kept whole.
 # For each file that differs:
 #   - a path that is documentation or never runs for whoever uses the package
 #     (see the case below) is deleted from both trees and listed as
 #     "excluded: PATH";
+#   - a JavaScript file (*.js, *.mjs, *.cjs) is replaced on both sides by the
+#     directory PATH.units/, one file per module of the bundle and per piece
+#     of the code around the modules, with a changed module under the same
+#     name on both sides. bump-sentinel-bundle.py prints what it dropped
+#     ("bundle:", "removed:", "requires:", "unparsed:" lines);
 #   - whole-line comments are deleted from both versions of a file in a
 #     language below and the count is listed as "comments: PATH removed N";
 #   - a file that may hold a multi-line string keeps its comments and is listed
@@ -22,13 +28,15 @@
 # stays in the evidence.
 set -euo pipefail
 
-usage="usage: $0 ECOSYSTEM DIR"
-if [[ $# -ne 2 ]]; then
+usage="usage: $0 ECOSYSTEM DIR MAX_UNIT_BYTES"
+if [[ $# -ne 3 ]]; then
     echo "${usage}" >&2
     exit 2
 fi
 ecosystem=${1:?${usage}}
 dir=${2:?${usage}}
+max_unit_bytes=${3:?${usage}}
+here=$(cd "$(dirname "$0")" && pwd)
 
 cd "${dir}"
 find old new \( -type f -o -type l \) -print0 | sed -z -E 's#^(old|new)/##' | sort -zu >paths
@@ -53,11 +61,30 @@ while IFS= read -r -d '' path; do
         *) ;;
     esac
 
+    case "${path}" in
+        *.js | *.mjs | *.cjs)
+            # A side that is missing or a link is read as empty: a link is
+            # never followed, and the diff below shows it as a link.
+            old=/dev/null new=/dev/null
+            if [[ -f old/${path} && ! -L old/${path} ]]; then old=old/${path}; fi
+            if [[ -f new/${path} && ! -L new/${path} ]]; then new=new/${path}; fi
+            if [[ ${old} != /dev/null || ${new} != /dev/null ]]; then
+                mkdir -p "old/${path}.units" "new/${path}.units"
+                python3 -I "${here}/bump-sentinel-bundle.py" "${path}" "${old}" "${new}" \
+                    "old/${path}.units" "new/${path}.units" "${max_unit_bytes}"
+                if [[ ${old} != /dev/null ]]; then rm "${old}"; fi
+                if [[ ${new} != /dev/null ]]; then rm "${new}"; fi
+                continue
+            fi
+            ;;
+        *) ;;
+    esac
+
     # marker starts a comment line. openers matches a line that may open a
     # string spanning lines, where a line that starts like a comment is data.
     case "${path}" in
         *.rs) marker='//' openers='(^|[^a-zA-Z0-9_])r#*"' ;;
-        *.js | *.mjs | *.cjs | *.ts) marker='//' openers='`' ;;
+        *.ts) marker='//' openers='`' ;;
         *.ex | *.exs) marker='#' openers='"""|'"'''"'|~[a-zA-Z][^a-zA-Z0-9 ]' ;;
         *.toml) marker='#' openers='"""|'"'''" ;;
         *.nix) marker='#' openers="''" ;;

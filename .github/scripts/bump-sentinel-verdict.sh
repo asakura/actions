@@ -4,6 +4,7 @@
 # Usage: bump-sentinel-verdict.sh
 # Env:
 #   EVIDENCE_FILE  path of the evidence, output "file" of bump-sentinel-evidence.sh.
+#   CHUNKS  the number of pieces, output "chunks" of bump-sentinel-evidence.sh.
 #   MODEL  model id sent to the Messages API.
 #   ANTHROPIC_API_KEY  API key; sent in the x-api-key header, never on a command line.
 #                      May be empty: the secret is optional.
@@ -11,10 +12,13 @@
 #   GITHUB_REPOSITORY, GITHUB_RUN_ID.
 # Outputs: unreviewed=true and report=PATH, only when the model could not
 #   answer (below).
-# Builds the message (bump-sentinel-message.sh), asks the Messages API
-# (bump-sentinel-model-api.sh) and checks the reply (bump-sentinel-reply.sh).
-# "needs-review" exits 1 and writes the reasons to the job summary. "safe"
-# exits 0 and writes nothing. When the model could not answer (no key, a failed
+# For each piece of the evidence ("file".N), builds the message
+# (bump-sentinel-message.sh), asks the Messages API (bump-sentinel-model-api.sh)
+# and checks the reply (bump-sentinel-reply.sh). The verdict is the strictest
+# of the pieces: the first "needs-review" ends the loop. Each piece is judged
+# alone, so a change that is harmless in every piece but dangerous taken
+# together is not seen. "needs-review" exits 1 and writes the reasons to the
+# job summary. "safe" exits 0 and writes nothing. When the model could not answer (no key, a failed
 # call or an answer that is not a valid verdict) the script writes the report a
 # person reads, the reason and the evidence, to RUNNER_TEMP, outputs
 # unreviewed=true and its path, and exits 0: that is an expected state, not a
@@ -25,6 +29,7 @@
 set -euo pipefail
 
 : "${EVIDENCE_FILE:?EVIDENCE_FILE is required}"
+: "${CHUNKS:?CHUNKS is required}"
 : "${MODEL:?MODEL is required}"
 : "${ANTHROPIC_API_KEY?ANTHROPIC_API_KEY is required}"
 : "${RUNNER_TEMP:?RUNNER_TEMP is required}"
@@ -72,16 +77,22 @@ if [[ -z ${ANTHROPIC_API_KEY} ]]; then
 fi
 
 message="${RUNNER_TEMP}/bump-sentinel-message.txt"
-"${here}/bump-sentinel-message.sh" "${EVIDENCE_FILE}" >"${message}"
-
 model_error="${RUNNER_TEMP}/bump-sentinel-model-error.txt"
-if ! reply=$("${here}/bump-sentinel-model-api.sh" "${message}" 2>"${model_error}"); then
-    not_reviewed "$(<"${model_error}")"
-fi
+for ((part = 1; part <= CHUNKS; part++)); do
+    "${here}/bump-sentinel-message.sh" "${EVIDENCE_FILE}.${part}" "${part}" "${CHUNKS}" >"${message}"
 
-if ! "${here}/bump-sentinel-reply.sh" <<<"${reply}" >"${verdict}"; then
-    not_reviewed "the model's answer is not a valid verdict"
-fi
+    if ! reply=$("${here}/bump-sentinel-model-api.sh" "${message}" 2>"${model_error}"); then
+        not_reviewed "part ${part} of ${CHUNKS}: $(<"${model_error}")"
+    fi
+
+    if ! "${here}/bump-sentinel-reply.sh" <<<"${reply}" >"${verdict}"; then
+        not_reviewed "part ${part} of ${CHUNKS}: the model's answer is not a valid verdict"
+    fi
+
+    if ! jq -e '.verdict == "safe"' "${verdict}" >/dev/null; then
+        break
+    fi
+done
 
 if jq -e '.verdict == "safe"' "${verdict}" >/dev/null; then
     exit 0
