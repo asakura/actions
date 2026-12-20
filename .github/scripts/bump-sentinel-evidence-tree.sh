@@ -28,7 +28,8 @@
 #   - a file that may hold a multi-line string keeps its comments and is listed
 #     as "comments: PATH kept ...", because a line that starts like a comment
 #     can be data inside the string. A symbolic link is never read.
-# Then prints `diff -ruN old new`, which compares a link as a link
+# Then prints `diff -ruN old new`, and exits 1 when it shows a binary file
+# that is not an image, a font or a PDF, which compares a link as a link
 # (--no-dereference): without it, a link in an archive to a file on the runner
 # would put that file into the output. Nothing is built or run.
 #
@@ -216,4 +217,15 @@ while IFS= read -r -d '' path; do
 done <paths
 
 # diff exits 1 when the trees differ and 2 on trouble.
-diff -ruN --no-dereference old new || [[ $? -eq 1 ]]
+diff -ruN --no-dereference old new >tree.diff || [[ $? -eq 1 ]]
+cat tree.diff
+
+# diff shows a binary file as "Binary files A and B differ": there is nothing
+# to read. An image or a font cannot run; anything else (a .wasm module, a
+# native library, an archive, a file nobody can name) is code nobody can
+# review, so the bump needs a person.
+binary=$(sed -n -E 's/^Binary files (.*) and (.*) differ$/\1/p' tree.diff | grep -ivE '\.(png|jpe?g|gif|ico|webp|bmp|woff2?|ttf|otf|eot|pdf)$' || [[ $? -eq 1 ]])
+if [[ -n ${binary} ]]; then
+    echo "unreviewable: a binary file changed: ${binary}" >&2
+    exit 1
+fi
