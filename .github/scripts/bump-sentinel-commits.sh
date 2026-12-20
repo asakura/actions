@@ -9,13 +9,13 @@
 # Runner: GITHUB_REPOSITORY.
 #
 # Gate 0 trusts the author of the pull request, but anyone who can push to the
-# branch of a bot's pull request can add commits to it. Each commit must have a
-# signature that GitHub verifies (Renovate and Dependabot commits do, and
-# commits of this repository's workflows, made through the API with its
-# token, do) and an author that is renovate[bot], dependabot[bot],
-# github-actions[bot] or a user with push access to the repository (the
-# collaborators API, which counts team members too). The commits come from the
-# pull requests API, so no checkout of the pull request is needed.
+# branch of a bot's pull request can add commits to it. Each commit therefore
+# needs a signature that GitHub verifies and an author that is renovate[bot],
+# dependabot[bot], github-actions[bot] or a user with push access to the
+# repository (the collaborators API, which counts team members too). Renovate
+# and Dependabot commits are signed by GitHub, and so are the commits that this
+# repository's workflows make through the API with its token. The commits come
+# from the pull requests API, so no checkout of the pull request is needed.
 #
 # The author is a field the pusher writes, and the signature is checked against
 # the committer. A commit that names a bot as author must therefore also have
