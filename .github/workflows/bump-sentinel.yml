@@ -65,8 +65,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
+          # `gh api -f` sends a POST unless the method is given, and this endpoint has no POST route.
           # jq's `// empty`: a commit without a failure status has no description.
-          description=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/status" -f per_page=100 \
+          description=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/status" --method GET -f per_page=100 \
             --jq '[.statuses[] | select(.context == "bump-sentinel / verdict" and .state == "failure")][0].description // empty')
           if [[ ${description} == "Verdict, model review: "* || ${description} == "The sweep: "* ]]; then
             echo "sticky=true" | tee -a "${GITHUB_OUTPUT}"
