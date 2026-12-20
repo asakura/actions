@@ -64,7 +64,7 @@ if [[ ${state} != pending ]]; then
 fi
 
 : >"${GITHUB_OUTPUT}"
-if ! "${here}/bump-sentinel-scope.sh" || ! "${here}/bump-sentinel-bumps.sh"; then
+if ! "${here}/bump-sentinel-commits.sh" || ! "${here}/bump-sentinel-scope.sh" || ! "${here}/bump-sentinel-bumps.sh"; then
     echo "${repository}#${number}: a gate failed; left pending"
     exit 1
 fi

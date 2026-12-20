@@ -39,7 +39,7 @@ jobs:
 
     permissions:
       contents: read # check out the scripts and read the changed files at the merge base and the head
-      pull-requests: read # list the files the pull request changes and find the "not reviewed" comment
+      pull-requests: read # list the files and the commits of the pull request and find the "not reviewed" comment
       statuses: read # read the verdict status that an earlier run posted on this commit
 
     steps:
@@ -97,6 +97,13 @@ jobs:
             "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-${ESBUILD_VERSION}.tgz" \
             "${ESBUILD_SHA256}" package/bin/esbuild esbuild "${RUNNER_TEMP}/bin"
           echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+
+      - name: Gate 0, commits
+        if: ${{ steps.gate0.outputs.bot == 'true' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
+        run: bump-sentinel/.github/scripts/bump-sentinel-gate.sh "Gate 0, commits" bump-sentinel/.github/scripts/bump-sentinel-commits.sh
 
       - name: Gate 1, changed files
         if: ${{ steps.gate0.outputs.bot == 'true' }}
