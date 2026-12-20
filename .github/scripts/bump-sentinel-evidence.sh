@@ -14,23 +14,26 @@
 #   MAX_UNIT_BYTES  the largest piece of a JavaScript file kept whole, passed
 #          to bump-sentinel-evidence-tree.sh.
 # Runner: RUNNER_TEMP, GITHUB_OUTPUT.
-# Fetches both versions of each bump with bump-sentinel-fetch-cargo.sh, -hex.sh
-# or -github.sh (a Nix input is a GitHub repository too). An action is fetched
-# by the SHA it is pinned to, not by its tag, and the new SHA must be the commit
-# the new tag points to (bump-sentinel-verify-pin.sh): what is reviewed is what
-# runs. Only the new side is checked: the old one is already merged. reduces them to the
-# changed code with bump-sentinel-evidence-tree.sh, redacts the result with
-# bump-sentinel-redact.sh and writes it to $RUNNER_TEMP. Commit messages,
+# For each bump, both versions are fetched with bump-sentinel-fetch-cargo.sh,
+# -hex.sh or -github.sh (a Nix input is a GitHub repository too), reduced to the
+# changed code by bump-sentinel-evidence-tree.sh, and the result is redacted by
+# bump-sentinel-redact.sh and written to $RUNNER_TEMP. An action is fetched by
+# the SHA it is pinned to, and the new SHA must be the commit the new tag points
+# to (bump-sentinel-verify-pin.sh): what is reviewed is what runs. Only the new
+# side is checked, because the old one is already merged. Commit messages,
 # release notes and documentation are not collected. Nothing is built or run.
 # The Nix input NixOS/nixpkgs is not diffed: a range of it is too large for the
 # model or a person to read, so it passes on Gate 2 (ahead of the old revision)
 # and the repository's own checks, and the evidence only says it was not diffed.
-# The evidence is split into pieces of at most MAX_EVIDENCE_BYTES with
-# bump-sentinel-evidence-split.sh; output "chunks" is their number and the
-# pieces are "file".1, "file".2, and so on. Output "file" is the path; output "diff" is true when the evidence holds a
-# diff, false when nothing that runs changed (only nixpkgs, or only excluded
-# files), so that nothing is sent to the model. Evidence that cannot be
-# collected, or that is over a limit, fails the step: it is never cut to fit.
+# Outputs:
+#   file    path of the evidence.
+#   chunks  number of pieces of at most MAX_EVIDENCE_BYTES, which
+#           bump-sentinel-evidence-split.sh writes as "file".1, "file".2, ...
+#   diff    true when the evidence holds a diff, false when nothing that runs
+#           changed (only nixpkgs, or only excluded files): nothing is then
+#           sent to the model.
+# Evidence that cannot be collected, or that is over a limit, fails the step: it
+# is never cut to fit.
 set -euo pipefail
 
 : "${BUMPS:?BUMPS is required}"
