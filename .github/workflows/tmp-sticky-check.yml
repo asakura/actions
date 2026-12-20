@@ -60,6 +60,7 @@ jobs:
           gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" -f state=failure -f context="bump-sentinel / verdict" -f description="Gate 1, files: seeded"
   review2:
     needs: seed2
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     outputs:
