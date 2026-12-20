@@ -13,7 +13,8 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" -f state=failure -f context="bump-sentinel / verdict" -f description="Verdict, model review: seeded"
+        run: >-
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" -f state=failure -f context="bump-sentinel / verdict" -f description="Verdict, model review: seeded"
   review1:
     needs: seed1
     runs-on: ubuntu-26.04
@@ -55,7 +56,8 @@ jobs:
       - env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" -f state=failure -f context="bump-sentinel / verdict" -f description="Gate 1, files: seeded"
+        run: >-
+          gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" -f state=failure -f context="bump-sentinel / verdict" -f description="Gate 1, files: seeded"
   review2:
     needs: seed2
     runs-on: ubuntu-26.04
