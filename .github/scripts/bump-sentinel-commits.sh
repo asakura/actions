@@ -16,8 +16,15 @@
 # github-actions[bot] or a user with push access to the repository (the
 # collaborators API, which counts team members too). The commits come from the
 # pull requests API, so no checkout of the pull request is needed.
+#
+# The author is a field the pusher writes, and the signature is checked against
+# the committer, so a person with push access who signs with their own key can
+# name a bot as the author. The gate stops unsigned commits and authors who are
+# neither a bot nor a collaborator; it does not stop someone who already has push
+# access.
 set -euo pipefail
 
+: "${GH_TOKEN:?GH_TOKEN is required}"
 : "${PR_NUMBER:?PR_NUMBER is required}"
 : "${GITHUB_REPOSITORY:?GITHUB_REPOSITORY is required}"
 
