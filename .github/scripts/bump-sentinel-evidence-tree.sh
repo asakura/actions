@@ -83,6 +83,17 @@ by_name() {
     esac
 }
 
+# A file name may hold a newline, and a line of this script's output that
+# starts with "excluded: " or "comments: " is read as a note: a name with a
+# control character is printed escaped (bash %q), on one line.
+show_path() {
+    if [[ $1 == *[[:cntrl:]]* ]]; then
+        printf '%q' "$1"
+    else
+        printf '%s' "$1"
+    fi
+}
+
 cd "${dir}"
 find old new \( -type f -o -type l \) -print0 | sed -z -E 's#^(old|new)/##' | sort -zu >paths
 
@@ -122,7 +133,7 @@ while IFS= read -r -d '' path; do
     # file name, so it keeps more than it must, never less.
     named=$(by_name "${path}")
     if [[ -n ${named} ]] && ! grep -qF -e "${path##*/}" loaders.txt; then
-        echo "excluded: ${path}"
+        echo "excluded: $(show_path "${path}")"
         rm -f "old/${path}" "new/${path}"
         continue
     fi
@@ -130,7 +141,7 @@ while IFS= read -r -d '' path; do
     case "${ecosystem}:${path}" in
         github-actions:.github/*)
             if [[ -z ${used} || ! (${path} == .github/scripts/* || ${path} == .github/actions/* || ${path} == "${used}") ]]; then
-                echo "excluded: ${path}"
+                echo "excluded: $(show_path "${path}")"
                 rm -f "old/${path}" "new/${path}"
                 continue
             fi
@@ -147,7 +158,7 @@ while IFS= read -r -d '' path; do
             if [[ -f new/${path} && ! -L new/${path} ]]; then new=new/${path}; fi
             if [[ ${old} != /dev/null || ${new} != /dev/null ]]; then
                 mkdir -p "old/${path}.units" "new/${path}.units"
-                python3 -I "${here}/bump-sentinel-bundle.py" "${path}" "${old}" "${new}" \
+                python3 -I "${here}/bump-sentinel-bundle.py" "$(show_path "${path}")" "${old}" "${new}" \
                     "old/${path}.units" "new/${path}.units" "${max_unit_bytes}"
                 if [[ ${old} != /dev/null ]]; then rm "${old}"; fi
                 if [[ ${new} != /dev/null ]]; then rm "${new}"; fi
@@ -211,7 +222,7 @@ while IFS= read -r -d '' path; do
     done
 
     if [[ -n ${reason} ]]; then
-        echo "comments: ${path} kept (${reason})"
+        echo "comments: $(show_path "${path}") kept (${reason})"
     else
         removed=0
         for side in old new; do
@@ -220,7 +231,7 @@ while IFS= read -r -d '' path; do
                 removed=$((removed + $(<"${side}.count")))
             fi
         done
-        echo "comments: ${path} removed ${removed}"
+        echo "comments: $(show_path "${path}") removed ${removed}"
     fi
 done <paths
 
