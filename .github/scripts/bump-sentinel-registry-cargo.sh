@@ -9,9 +9,10 @@
 # is yanked; the account that published it differs from the one that published
 # the old version, by account id, because a login can be renamed and taken by
 # someone else (none is a value: a release made by trusted publishing, or by a
-# crates.io too old to record it, has no account); the new version has a build script or is a proc macro and the
-# old one is not. crates.io asks API clients to send a User-Agent that
-# identifies the application and to stay at one request per second.
+# crates.io too old to record it, has no account); the new version has a build
+# script or is a proc macro and the old one is not. crates.io asks API clients
+# to send a User-Agent that identifies the application and to stay at one
+# request per second.
 set -euo pipefail
 
 usage="usage: $0 NAME OLD NEW"
