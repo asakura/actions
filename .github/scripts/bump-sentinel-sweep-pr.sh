@@ -10,9 +10,11 @@
 # Runs on a person's machine, not on a runner.
 # Leaves the pull request alone when its status "bump-sentinel / verdict" on the
 # head commit is not pending (the sweep or a run of the workflow already
-# settled it). Otherwise it runs the gates and the evidence of bump-sentinel.yml
-# (the same scripts, in the same order; MAX_EVIDENCE_BYTES, MAX_TOTAL_EVIDENCE_BYTES, MAX_UNIT_BYTES and the status
-# context must match it), asks claude (bump-sentinel-model-claude.sh) and then:
+# settled it). Otherwise it runs the gates of bump-sentinel.yml (the same
+# scripts, in the same order; the status context must match it), reads the
+# evidence that the workflow run uploaded as the artifact bump-sentinel-evidence
+# (the run that posted the pending status; the sweep does not collect it again),
+# asks claude (bump-sentinel-model-claude.sh) and then:
 #   safe          status success, label removed, auto-merge armed (rebase): the
 #                 repository's own required checks still have to pass.
 #   needs-review  status failure with the first reason, label removed, a
@@ -21,6 +23,8 @@
 #                 wrong with this run or the pull request changed under it)
 #                 exits 1 and changes nothing: the pull request is tried again
 #                 on the next run.
+# A pull request whose evidence artifact has expired (artifacts are kept 7
+# days) is skipped with a message: a re-run of the workflow uploads it again.
 # A pull request whose head moved while claude read it is left alone.
 set -euo pipefail
 
@@ -38,14 +42,11 @@ label='bump-sentinel:unreviewed'
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
 
-# The environment of the gate and evidence scripts, as the workflow gives it.
+# The environment of the gate scripts, as the workflow gives it.
 export GITHUB_REPOSITORY=${repository}
 export PR_NUMBER=${number}
 export RUNNER_TEMP=${work}
 export GITHUB_OUTPUT=${work}/output
-export MAX_EVIDENCE_BYTES=250000
-export MAX_TOTAL_EVIDENCE_BYTES=1000000
-export MAX_UNIT_BYTES=60000
 export MODEL=$3
 GH_TOKEN=$(gh auth token)
 export GH_TOKEN
@@ -56,8 +57,9 @@ export HEAD_SHA=${head_sha}
 BASE_SHA=$(jq -r '.base.sha' <<<"${pr}")
 export BASE_SHA
 
-state=$(gh api "repos/${repository}/commits/${head_sha}/status" \
-    --jq "[.statuses[] | select(.context == \"${context}\")][0].state")
+status=$(gh api "repos/${repository}/commits/${head_sha}/status" \
+    --jq "[.statuses[] | select(.context == \"${context}\")][0]")
+state=$(jq -r '.state' <<<"${status}")
 if [[ ${state} != pending ]]; then
     echo "${repository}#${number}: status is '${state}', not pending; skipped"
     exit 0
@@ -70,20 +72,30 @@ if ! "${here}/bump-sentinel-commits.sh" || ! "${here}/bump-sentinel-scope.sh" ||
 fi
 export BUMPS
 BUMPS=$(sed -n 's/^bumps=//p' "${GITHUB_OUTPUT}")
-if ! "${here}/bump-sentinel-semver.sh" || ! "${here}/bump-sentinel-registry.sh" ||
-    ! "${here}/bump-sentinel-evidence.sh"; then
+if ! "${here}/bump-sentinel-semver.sh" || ! "${here}/bump-sentinel-registry.sh"; then
     echo "${repository}#${number}: a gate failed; left pending"
     exit 1
 fi
 
-has_diff=$(sed -n 's/^diff=//p' "${GITHUB_OUTPUT}")
-if [[ ${has_diff} != true ]]; then
-    echo "${repository}#${number}: nothing was diffed, so nothing to review; skipped"
+# The pending status of the workflow links to its run; the run is of this head,
+# and its artifact holds the pieces of the evidence the model could not review.
+run_id=$(jq -r '.target_url | sub("^.*/runs/"; "")' <<<"${status}")
+run_sha=$(gh api "repos/${repository}/actions/runs/${run_id}" --jq '.head_sha')
+if [[ ${run_sha} != "${head_sha}" ]]; then
+    echo "${repository}#${number}: the run ${run_id} is of ${run_sha}, not of the head; left pending"
+    exit 1
+fi
+artifact=bump-sentinel-evidence
+live=$(gh api "repos/${repository}/actions/runs/${run_id}/artifacts" \
+    --jq "[.artifacts[] | select(.name == \"${artifact}\" and .expired == false)] | length")
+if ((live == 0)); then
+    echo "${repository}#${number}: the evidence of run ${run_id} has expired; re-run the workflow; skipped"
     exit 0
 fi
-
-evidence_file=$(sed -n 's/^file=//p' "${GITHUB_OUTPUT}")
-chunks=$(sed -n 's/^chunks=//p' "${GITHUB_OUTPUT}")
+gh run download "${run_id}" --repo "${repository}" --name "${artifact}" --dir "${work}/evidence"
+pieces=("${work}/evidence"/*)
+chunks=${#pieces[@]}
+evidence_file=${pieces[0]%.*}
 # The strictest verdict of the pieces: the first "needs-review" ends the loop
 # with its verdict in ${work}/verdict.
 for ((part = 1; part <= chunks; part++)); do
