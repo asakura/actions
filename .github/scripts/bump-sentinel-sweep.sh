@@ -10,8 +10,8 @@
 # Takes the open pull requests of OWNER that dependabot or renovate opened and
 # bump-sentinel labelled bump-sentinel:unreviewed (a person's pull request
 # with that label is never touched), and reviews each with
-# bump-sentinel-sweep-pr.sh. First it posts the success verdict on pull requests
-# that no bot opened and GitHub held for approval (bump-sentinel-sweep-clear.sh).
+# bump-sentinel-sweep-pr.sh. First it starts the workflows of pull requests that
+# github-actions opened and GitHub did not run (bump-sentinel-sweep-wake.sh).
 # Exits 1 when any step got no answer from claude or failed.
 set -euo pipefail
 
@@ -25,7 +25,7 @@ model=$2
 here=$(realpath "$(dirname "$0")")
 
 failed=0
-"${here}/bump-sentinel-sweep-clear.sh" "${owner}" || failed=1
+"${here}/bump-sentinel-sweep-wake.sh" "${owner}" || failed=1
 # shellcheck source=bump-sentinel-constants.sh
 source "${here}/bump-sentinel-constants.sh"
 for bot in "${dependency_bots[@]}"; do

@@ -150,8 +150,8 @@ A job that fails before the gates run (a failed checkout, for one) writes no rep
 List the marked pull requests of an owner with `gh search prs --owner OWNER --state open --label "bump-sentinel:unreviewed"`.
 
 Sweep: `.github/scripts/bump-sentinel-sweep.sh OWNER MODEL` reviews the marked pull requests of an owner that Dependabot or Renovate opened, from a machine where `claude` is logged in (run it on a timer).
-Before that, `bump-sentinel-sweep-clear.sh` posts the success verdict on open pull requests that neither bot opened, when GitHub holds their runs for approval (runs are `action_required`, as for a pull request a workflow opened with `GITHUB_TOKEN`): the workflow never starts for them, so the required status would never report.
-It posts only where the base branch requires `bump-sentinel / verdict`, the author is not Dependabot or Renovate and the head has no status of that context; it never approves a run.
+Before that, `bump-sentinel-sweep-wake.sh` starts the workflows of open pull requests that `github-actions` opened (for example release-plz, `update-flake-lock` or a cargo-lock update): GitHub holds the runs of such a pull request as `action_required`, and a workflow added after the pull request was opened has no run on its head, so its required contexts never report.
+Only where the base branch requires a context the head has not reported, it approves the held runs; when none is held and none is going, it closes and reopens the pull request once per head (it skips a conflicting one). It posts no status: the workflow reports its own verdict, and it touches no pull request that another author opened.
 For each marked pull request, `bump-sentinel-sweep-pr.sh` runs the same gate and message scripts as the workflow, with `bump-sentinel-model-claude.sh` in place of the Messages API call (`claude --print` with no tools, MCP servers, slash commands or settings, in an empty directory).
 It does not collect the evidence again: it reads the pieces that the run which posted the `pending` status uploaded as the artifact `bump-sentinel-evidence` (kept 7 days), after checking that the run is a pull request run of the head commit and that the artifact has the sha256 digest the status's URL carries (`#evidence=sha256:DIGEST`, posted by the workflow). A `pending` status without a digest is left pending until the workflow runs again.
 A pull request whose artifact has expired is skipped; re-running the workflow uploads it again.
@@ -175,7 +175,7 @@ Every option except `onFailure` is required:
 
 The timer is `Persistent`, so a run missed while the machine was off or the user logged out happens at the next start of the user manager.
 
-The gate order and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`, and the context and the bot list of gate 0 in `bump-sentinel-sweep-clear.sh`; keep them in step with the workflow.
+The gate order and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`, and the bot list of gate 0 in `bump-sentinel-sweep-pr.sh` and `bump-sentinel-constants.sh`; keep them in step with the workflow.
 The comment of the workflow's not-reviewed report is not resolved by a sweep verdict.
 
 | Ecosystem | Files | A plain bump is |
