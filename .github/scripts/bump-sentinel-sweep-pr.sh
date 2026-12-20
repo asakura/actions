@@ -91,7 +91,9 @@ if [[ ${expected} == "${target}" ]]; then
     exit 1
 fi
 run=$(gh api "repos/${repository}/actions/runs/${run_id}")
-if [[ $(jq -r '.head_sha' <<<"${run}") != "${head_sha}" || $(jq -r '.event' <<<"${run}") != pull_request ]]; then
+run_head=$(jq -r '.head_sha' <<<"${run}")
+run_event=$(jq -r '.event' <<<"${run}")
+if [[ ${run_head} != "${head_sha}" || ${run_event} != pull_request ]]; then
     echo "${repository}#${number}: the run ${run_id} is not a pull request run of the head; left pending"
     exit 1
 fi
@@ -108,7 +110,8 @@ if [[ ${digest} != "${expected}" ]]; then
     exit 1
 fi
 gh api "repos/${repository}/actions/artifacts/${artifact_id}/zip" >"${work}/evidence.zip"
-if [[ sha256:$(sha256sum "${work}/evidence.zip" | cut -d' ' -f1) != "${expected}" ]]; then
+zip_sum=$(sha256sum "${work}/evidence.zip")
+if [[ sha256:${zip_sum%% *} != "${expected}" ]]; then
     echo "${repository}#${number}: the downloaded evidence does not match its digest; left pending"
     exit 1
 fi
