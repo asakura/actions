@@ -13,7 +13,8 @@
 # settled it). Otherwise it runs the gates of bump-sentinel.yml (the same
 # scripts, in the same order; the status context must match it), reads the
 # evidence that the workflow run uploaded as the artifact bump-sentinel-evidence
-# (the run that posted the pending status; the sweep does not collect it again),
+# (the run that posted the pending status; the sweep does not collect it again;
+# the artifact must have the digest that the status's URL carries),
 # asks claude (bump-sentinel-model-claude.sh) and then:
 #   safe          status success, label removed, auto-merge armed (rebase): the
 #                 repository's own required checks still have to pass.
@@ -78,22 +79,40 @@ if ! "${here}/bump-sentinel-semver.sh" || ! "${here}/bump-sentinel-registry.sh";
     exit 1
 fi
 
-# The pending status of the workflow links to its run; the run is of this head,
-# and its artifact holds the pieces of the evidence the model could not review.
-run_id=$(jq -r '.target_url | sub("^.*/runs/"; "")' <<<"${status}")
-run_sha=$(gh api "repos/${repository}/actions/runs/${run_id}" --jq '.head_sha')
-if [[ ${run_sha} != "${head_sha}" ]]; then
-    echo "${repository}#${number}: the run ${run_id} is of ${run_sha}, not of the head; left pending"
+# The pending status of the workflow links to its run and ends in the digest of
+# the evidence artifact: #evidence=sha256:DIGEST. The run must be a pull request
+# run of this head, and the artifact the one with that digest.
+target=$(jq -r '.target_url' <<<"${status}")
+run_id=${target#*/runs/}
+run_id=${run_id%%#*}
+expected=${target##*#evidence=}
+if [[ ${expected} == "${target}" ]]; then
+    echo "${repository}#${number}: the status has no evidence digest; left pending"
+    exit 1
+fi
+run=$(gh api "repos/${repository}/actions/runs/${run_id}")
+if [[ $(jq -r '.head_sha' <<<"${run}") != "${head_sha}" || $(jq -r '.event' <<<"${run}") != pull_request ]]; then
+    echo "${repository}#${number}: the run ${run_id} is not a pull request run of the head; left pending"
     exit 1
 fi
 artifact=bump-sentinel-evidence
-live=$(gh api "repos/${repository}/actions/runs/${run_id}/artifacts" \
-    --jq "[.artifacts[] | select(.name == \"${artifact}\" and .expired == false)] | length")
-if ((live == 0)); then
+found=$(gh api "repos/${repository}/actions/runs/${run_id}/artifacts" \
+    --jq "limit(1; .artifacts[] | select(.name == \"${artifact}\" and .expired == false) | [.id, .digest] | @tsv)")
+if [[ -z ${found} ]]; then
     echo "${repository}#${number}: the evidence of run ${run_id} has expired; re-run the workflow; skipped"
     exit 0
 fi
-gh run download "${run_id}" --repo "${repository}" --name "${artifact}" --dir "${work}/evidence"
+IFS=$'\t' read -r artifact_id digest <<<"${found}"
+if [[ ${digest} != "${expected}" ]]; then
+    echo "${repository}#${number}: the evidence artifact has digest ${digest}, not ${expected}; left pending"
+    exit 1
+fi
+gh api "repos/${repository}/actions/artifacts/${artifact_id}/zip" >"${work}/evidence.zip"
+if [[ sha256:$(sha256sum "${work}/evidence.zip" | cut -d' ' -f1) != "${expected}" ]]; then
+    echo "${repository}#${number}: the downloaded evidence does not match its digest; left pending"
+    exit 1
+fi
+python3 -I -m zipfile -e "${work}/evidence.zip" "${work}/evidence"
 pieces=("${work}/evidence"/*)
 chunks=${#pieces[@]}
 evidence_file=${pieces[0]%.*}
