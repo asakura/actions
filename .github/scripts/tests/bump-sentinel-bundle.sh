@@ -9,9 +9,9 @@ tests=$(cd "$(dirname "$0")" && pwd)
 source "${tests}/lib/check.sh"
 
 # shellcheck disable=SC2329 # called through check.
-# reduce OLD NEW [MAX]: the notes, then the file names written for each side.
+# reduce OLD NEW MAX: the notes, then the file names written for each side.
 reduce() {
-    local old=$1 new=$2 max=${3:-250000}
+    local old=$1 new=$2 max=${3:?MAX is required}
     rm -rf "${tmp}/o" "${tmp}/n"
     mkdir "${tmp}/o" "${tmp}/n"
     python3 -I "${tests}/../bump-sentinel-bundle.py" b.js "${old}" "${new}" "${tmp}/o" "${tmp}/n" "${max}"
@@ -46,24 +46,24 @@ units4='bundle: b.js has 4 units, 4 before; 0 to read, 0 removed'
 webpack "${tmp}/base.js" "${tail}" 100 "${add}" 200 "${one}"
 check "an identical bundle leaves nothing" \
     "${units4}"$'\nold: \nnew: ' \
-    reduce "${tmp}/base.js" "${tmp}/base.js"
+    reduce "${tmp}/base.js" "${tmp}/base.js" 250000
 
 # A release renumbers modules and rewrites comments.
 renamed=$'const a = __nccwpck_require__(9);\n/* other comment */\nmodule.exports = function add(x) { return a + x; };'
 webpack "${tmp}/new.js" "${tail}" 7 "${renamed}" 9 "${one}"
 check "renumbered ids and other comments leave nothing" \
     "${units4}"$'\nold: \nnew: ' \
-    reduce "${tmp}/base.js" "${tmp}/new.js"
+    reduce "${tmp}/base.js" "${tmp}/new.js" 250000
 
 webpack "${tmp}/new.js" "${tail}" 100 "${add/a + x/a * x}" 200 "${one}"
 check "a changed module is written on both sides under one name" \
     'bundle: b.js has 4 units, 4 before; 1 to read, 0 removed'$'\nold: m100.js \nnew: m100.js ' \
-    reduce "${tmp}/base.js" "${tmp}/new.js"
+    reduce "${tmp}/base.js" "${tmp}/new.js" 250000
 
 webpack "${tmp}/new.js" "${tail/{\};/{\}; steal();}" 100 "${add}" 200 "${one}"
 check "a changed runtime tail is read" \
     'bundle: b.js has 4 units, 4 before; 1 to read, 0 removed'$'\nold: tail.js \nnew: tail.js ' \
-    reduce "${tmp}/base.js" "${tmp}/new.js"
+    reduce "${tmp}/base.js" "${tmp}/new.js" 250000
 
 # The ids are normalized, so a require of another module is a note.
 webpack "${tmp}/three.js" "${tail}" 100 "${add}" 200 "${one}" 300 "${two}"
@@ -71,29 +71,29 @@ rewired=${add/200/300}
 webpack "${tmp}/new.js" "${tail}" 100 "${rewired}" 200 "${one}" 300 "${two}"
 check "a require of another module is a note, not a unit" \
     $'bundle: b.js has 5 units, 5 before; 0 to read, 0 removed\nrequires: b.js unit m100/ requires now [\'m300/\'], before [\'m200/\']\nold: \nnew: ' \
-    reduce "${tmp}/three.js" "${tmp}/new.js"
+    reduce "${tmp}/three.js" "${tmp}/new.js" 250000
 
 webpack "${tmp}/strings.js" "${tail}" '"./a.js"' "${add/200/\"./b.js\"}" '"./b.js"' "${one}" '"./c.js"' "${two}"
 webpack "${tmp}/new.js" "${tail}" '"./a.js"' "${add/200/\"./c.js\"}" '"./b.js"' "${one}" '"./c.js"' "${two}"
 check "a require by string id is compared too" \
     $'bundle: b.js has 5 units, 5 before; 0 to read, 0 removed\nrequires: b.js unit m"./a.js"/ requires now [\'m"./c.js"/\'], before [\'m"./b.js"/\']\nold: \nnew: ' \
-    reduce "${tmp}/strings.js" "${tmp}/new.js"
+    reduce "${tmp}/strings.js" "${tmp}/new.js" 250000
 
 webpack "${tmp}/new.js" "${tail}" 100 "${add}" 200 "${one}" 400 'fetch("https://example.com/x" + process.env.TOKEN);'
 check "a removed module is listed by name, a new one is written whole" \
     $'bundle: b.js has 5 units, 5 before; 1 to read, 1 removed\nremoved: b.js unit m300/\nold: \nnew: m400.js ' \
-    reduce "${tmp}/three.js" "${tmp}/new.js"
+    reduce "${tmp}/three.js" "${tmp}/new.js" 250000
 
 # A module esbuild cannot parse is read as written; unchanged, it is not read.
 broken='module.exports = ((;'
 webpack "${tmp}/broken.js" "${tail}" 100 "${add}" 200 "${broken}"
 check "an unchanged module that does not parse is not read" \
     "${units4}"$'\nold: \nnew: ' \
-    reduce "${tmp}/broken.js" "${tmp}/broken.js"
+    reduce "${tmp}/broken.js" "${tmp}/broken.js" 250000
 webpack "${tmp}/new.js" "${tail}" 100 "${add}" 200 'module.exports = ((;;'
 check "a changed module that does not parse is written as it is" \
     $'bundle: b.js has 4 units, 4 before; 1 to read, 0 removed\nunparsed: b.js unit m200/ is kept as written\nold: m200.js \nnew: m200.js ' \
-    reduce "${tmp}/broken.js" "${tmp}/new.js"
+    reduce "${tmp}/broken.js" "${tmp}/new.js" 250000
 
 # Regions of a rolldown bundle, in a module of a bundle: a nested bundle.
 regions=$'//#region a.js\nconst a = 1; // one\n//#endregion\n//#region b.js\nconst b = a + 1;\n//#endregion'
@@ -101,7 +101,7 @@ webpack "${tmp}/nested.js" "${tail}" 100 "${add}" 200 "${regions}"
 webpack "${tmp}/new.js" "${tail}" 100 "${add}" 200 "${regions/a + 1/a + 2}"
 check "a nested bundle is split and a changed region is written" \
     $'bundle: b.js has 6 units, 6 before; 1 to read, 0 removed\nold: m200_R_b.js.js \nnew: m200_R_b.js.js ' \
-    reduce "${tmp}/nested.js" "${tmp}/new.js"
+    reduce "${tmp}/nested.js" "${tmp}/new.js" 250000
 
 # An esbuild bundle, split at its "// path" lines.
 mkdir "${tmp}/src"
@@ -112,7 +112,7 @@ printf 'export const x = 2;\n' >"${tmp}/src/util.js"
 (cd "${tmp}/src" && esbuild main.js --bundle --format=esm --outfile="../e2.js" --log-level=error)
 check "an esbuild bundle is split at its module comments" \
     $'bundle: b.js has 2 units, 2 before; 1 to read, 0 removed\nold: E_util.js.js \nnew: E_util.js.js ' \
-    reduce "${tmp}/e1.js" "${tmp}/e2.js"
+    reduce "${tmp}/e1.js" "${tmp}/e2.js" 250000
 
 # A unit over the limit is split into its top-level statements.
 long=$'var one = 1;\nfunction two() { return 2; }\nvar one = 3;\nfunction last() { return "last"; }'
