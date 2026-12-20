@@ -25,11 +25,16 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 30
 
-    # Both set only when the report job has work: the model could not answer,
-    # or an earlier "not reviewed" report is still active.
+    # Set only when the report job has work: the model could not answer, a gate
+    # or the model stopped the pull request, or an earlier report is still
+    # active. veto-description is the status description of a stopped pull
+    # request.
     outputs:
       unreviewed: ${{ steps.verdict.outputs.unreviewed }}
       active-comment: ${{ steps.comment.outputs.active }}
+      veto: ${{ steps.veto.outputs.veto }}
+      veto-description: ${{ steps.veto.outputs.description }}
+      active-veto: ${{ steps.veto-comment.outputs.active }}
 
     permissions:
       contents: read # check out the scripts and read the changed files at the merge base and the head
@@ -75,7 +80,7 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
-        run: bump-sentinel/.github/scripts/bump-sentinel-scope.sh
+        run: bump-sentinel/.github/scripts/bump-sentinel-gate.sh "Gate 1, changed files" bump-sentinel/.github/scripts/bump-sentinel-scope.sh
 
       - name: Gate 1, bumps
         id: bumps
@@ -85,20 +90,20 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
-        run: bump-sentinel/.github/scripts/bump-sentinel-bumps.sh
+        run: bump-sentinel/.github/scripts/bump-sentinel-gate.sh "Gate 1, bumps" bump-sentinel/.github/scripts/bump-sentinel-bumps.sh
 
       - name: Gate 2, versions
         if: ${{ steps.gate0.outputs.bot == 'true' }}
         env:
           BUMPS: ${{ steps.bumps.outputs.bumps }}
           GH_TOKEN: ${{ github.token }}
-        run: bump-sentinel/.github/scripts/bump-sentinel-semver.sh
+        run: bump-sentinel/.github/scripts/bump-sentinel-gate.sh "Gate 2, versions" bump-sentinel/.github/scripts/bump-sentinel-semver.sh
 
       - name: Gate 3, registry
         if: ${{ steps.gate0.outputs.bot == 'true' }}
         env:
           BUMPS: ${{ steps.bumps.outputs.bumps }}
-        run: bump-sentinel/.github/scripts/bump-sentinel-registry.sh
+        run: bump-sentinel/.github/scripts/bump-sentinel-gate.sh "Gate 3, registry" bump-sentinel/.github/scripts/bump-sentinel-registry.sh
 
       - name: Evidence, changed code of each bump
         id: evidence
@@ -113,7 +118,7 @@ jobs:
           MAX_EVIDENCE_BYTES: "250000"
           MAX_TOTAL_EVIDENCE_BYTES: "1000000"
           MAX_UNIT_BYTES: "60000"
-        run: bump-sentinel/.github/scripts/bump-sentinel-evidence.sh
+        run: bump-sentinel/.github/scripts/bump-sentinel-gate.sh "Evidence, changed code of each bump" bump-sentinel/.github/scripts/bump-sentinel-evidence.sh
 
       - name: Verdict, model review
         id: verdict
@@ -139,6 +144,30 @@ jobs:
           overwrite: false
           include-hidden-files: false
 
+      # A gate or the model stopped the pull request: each wrote the veto
+      # report to the runner's temp directory. Only the report job reads it.
+      # A step before the gates can fail with no report (a failed checkout):
+      # then there is nothing to post.
+      - name: Collect the veto report
+        id: veto
+        if: ${{ failure() }}
+        run: |
+          if [[ -f "${RUNNER_TEMP}/bump-sentinel-veto.md" ]]; then
+            echo "veto=true" | tee -a "${GITHUB_OUTPUT}"
+            echo "description=$(<"${RUNNER_TEMP}/bump-sentinel-veto.txt")" | tee -a "${GITHUB_OUTPUT}"
+          fi
+
+      - name: Upload the veto report
+        if: ${{ !cancelled() && steps.veto.outputs.veto == 'true' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bump-sentinel-veto
+          path: ${{ runner.temp }}/bump-sentinel-veto.md
+          retention-days: 7
+          if-no-files-found: error
+          overwrite: false
+          include-hidden-files: false
+
       # The model answered (safe, or a veto with its own message) or had
       # nothing to read: an earlier "not reviewed" report no longer applies,
       # and the report job resolves it if there is one.
@@ -151,13 +180,24 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bump-sentinel/.github/scripts/pr-comment.sh find
 
+      # No gate and no model verdict stopped it: an earlier veto report no longer
+      # applies, and the report job resolves it if there is one.
+      - name: Look for an active veto comment
+        id: veto-comment
+        if: ${{ success() && steps.gate0.outputs.bot == 'true' }}
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          MARKER_NAME: bump-sentinel-veto
+          GH_TOKEN: ${{ github.token }}
+        run: bump-sentinel/.github/scripts/pr-comment.sh find
+
   # Runs only when there is something to write: a pull request the model could
-  # not review, or an earlier report to resolve. It never reads the evidence as
-  # anything but text.
+  # not review or a gate or the model stopped, or an earlier report to resolve.
+  # It never reads the evidence as anything but text.
   report:
     name: report
     needs: review
-    if: ${{ !cancelled() && (needs.review.outputs.unreviewed == 'true' || needs.review.outputs.active-comment == 'true') }}
+    if: ${{ !cancelled() && (needs.review.outputs.unreviewed == 'true' || needs.review.outputs.active-comment == 'true' || needs.review.outputs.veto == 'true' || needs.review.outputs.active-veto == 'true') }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
 
@@ -177,6 +217,26 @@ jobs:
           fetch-depth: 1
 
       # Only a report to post needs it; a resolution does not read it.
+      - name: Download the veto report
+        if: ${{ needs.review.outputs.veto == 'true' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bump-sentinel-veto
+          path: ${{ runner.temp }}/bump-sentinel-veto
+
+      # pr-comment.sh posts when RESULT is not success, and resolves when it is.
+      - name: Sync the veto comment
+        if: ${{ needs.review.outputs.veto == 'true' || needs.review.outputs.active-veto == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MARKER_NAME: bump-sentinel-veto
+          RESULT: ${{ needs.review.outputs.veto == 'true' && 'failure' || 'success' }}
+          RESOLVED_NOTE: "Resolved: no gate and no model verdict stopped this pull request on ${{ github.event.pull_request.head.sha }} (${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})."
+          REPORT_FILE: ${{ runner.temp }}/bump-sentinel-veto/bump-sentinel-veto.md
+        run: bump-sentinel/.github/scripts/pr-comment.sh sync
+
       - name: Download the not-reviewed report
         if: ${{ needs.review.outputs.unreviewed == 'true' }}
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -184,8 +244,8 @@ jobs:
           name: bump-sentinel-unreviewed
           path: ${{ runner.temp }}/bump-sentinel-unreviewed
 
-      # pr-comment.sh posts when RESULT is not success, and resolves when it is.
       - name: Sync the not-reviewed comment
+        if: ${{ needs.review.outputs.unreviewed == 'true' || needs.review.outputs.active-comment == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -197,6 +257,7 @@ jobs:
         run: bump-sentinel/.github/scripts/pr-comment.sh sync
 
       - name: Mark the pull request
+        if: ${{ needs.review.outputs.unreviewed == 'true' || needs.review.outputs.active-comment == 'true' }}
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -237,7 +298,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           STATE: ${{ needs.review.result != 'success' && 'failure' || needs.review.outputs.unreviewed == 'true' && 'pending' || 'success' }}
-          DESCRIPTION: ${{ needs.review.result != 'success' && 'A gate or the model stopped this pull request' || needs.review.outputs.unreviewed == 'true' && 'The model could not review it, so the sweep or a person decides' || 'Nothing stopped this pull request' }}
+          DESCRIPTION: ${{ needs.review.result != 'success' && (needs.review.outputs.veto-description || 'A gate or the model stopped this pull request') || needs.review.outputs.unreviewed == 'true' && 'The model could not review it, so the sweep or a person decides' || 'Nothing stopped this pull request' }}
           TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: >-
           gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}"
