@@ -112,14 +112,13 @@ Steps, in order:
   When nothing was diffed (only `NixOS/nixpkgs`, or only excluded files), no request is sent and nothing leaves the runner.
   The evidence sits between two lines with a random token, and the prompt tells the model that it is untrusted data, never instructions.
   The model can only block: the answer must be a JSON object with exactly `verdict` (`safe` or `needs-review`) and `reasons`, from a response that ended normally.
-  The verdict is the strictest of the pieces: the first `needs-review` fails the job and writes the reasons to the job summary.
+  The verdict is the strictest of the pieces: the first `needs-review` fails the job, writes the reasons to the job summary and writes the veto report (below).
   When the model could not answer (no key, an HTTP error, a refusal, a truncated response or an answer of another shape) the job passes, and the pull request is marked as not reviewed and held as pending (below).
   `safe` passes this check only; the repository's own checks still have to pass.
   The evidence of a pull request leaves the runner for the Anthropic API, after the redaction above.
 
 Not reviewed: when the model could not answer, the step outputs `unreviewed=true` and writes a report, the reason and the evidence, which the job uploads as the artifact `bump-sentinel-unreviewed` (kept 7 days).
-A veto (`needs-review`) and a failed gate are not marked: their check message says why.
-The job `report` runs only then, or to resolve an earlier mark:
+The job `report` runs only then, when a gate or the model stopped the pull request (below), or to resolve an earlier comment:
 
 - it adds the label `bump-sentinel:unreviewed` (created when missing) and keeps one comment with the report: the reason and the evidence, cut to 65,000 characters, with the full text in the artifact;
 - the comment and label of an earlier run are resolved when a later run on the pull request gets an answer from the model, or has no code to send: the comment is edited to say so and minimized, the label removed.
@@ -128,6 +127,13 @@ The job `report` runs only then, or to resolve an earlier mark:
 - a run for a commit that is no longer the pull request's head changes nothing (the label and auto-merge; the status belongs to its commit).
 
 The report is the evidence of a dependency, so it is text from outside: it is posted in a code block with its backticks removed and never run.
+Vetoed: when a gate or the model stops the pull request, each gate step runs through `bump-sentinel-gate.sh`, which turns the gate's `::error` lines into reasons a person reads; the model's reasons are used as they are.
+`bump-sentinel-veto.sh` writes them to a report, which the job uploads as the artifact `bump-sentinel-veto` (kept 7 days), and to one line of at most 140 characters, which is the description of the status `bump-sentinel / verdict`, starting with the name of the gate.
+The job `report` keeps one comment with the report, found by the marker `bump-sentinel-veto`, and edits it when a later run stops the pull request again.
+A run that no gate and no model verdict stops edits the comment to say so and minimizes it; nothing is deleted.
+The reasons are text from outside, so the comment holds them in a code block with backticks removed.
+A job that fails before the gates run (a failed checkout, for one) writes no report, and the status says only that a gate or the model stopped the pull request.
+
 List the marked pull requests of an owner with `gh search prs --owner OWNER --state open --label "bump-sentinel:unreviewed"`.
 
 Sweep: `.github/scripts/bump-sentinel-sweep.sh OWNER MODEL` reviews the marked pull requests of an owner that Dependabot or Renovate opened, from a machine where `claude` is logged in (run it on a timer).
