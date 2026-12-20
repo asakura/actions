@@ -11,7 +11,7 @@
 # Leaves the pull request alone when its status "bump-sentinel / verdict" on the
 # head commit is not pending (the sweep or a run of the workflow already
 # settled it). Otherwise it runs the gates of bump-sentinel.yml (the same
-# scripts, in the same order; the status context must match it), reads the
+# scripts, in the same order), reads the
 # evidence that the workflow run uploaded as the artifact bump-sentinel-evidence
 # (the run that posted the pending status; the sweep does not collect it again;
 # the artifact must have the digest that the status's URL carries),
@@ -37,8 +37,8 @@ fi
 repository=$1
 number=$2
 here=$(realpath "$(dirname "$0")")
-context='bump-sentinel / verdict'
-label='bump-sentinel:unreviewed'
+# shellcheck source=bump-sentinel-constants.sh
+source "${here}/bump-sentinel-constants.sh"
 
 work=$(mktemp -d)
 trap 'rm -rf "${work}"' EXIT
@@ -138,7 +138,7 @@ if jq -e '.verdict == "safe"' "${work}/verdict" >/dev/null; then
     description='The sweep reviewed the changed code with claude: safe'
 else
     state=failure
-    description=$(jq -r '"The sweep: " + .reasons[0] | .[0:140]' "${work}/verdict")
+    description=$(jq -r --arg gate "${sweep_gate}" '$gate + ": " + .reasons[0] | .[0:140]' "${work}/verdict")
 fi
 
 current_sha=$(gh api "repos/${repository}/pulls/${number}" --jq '.head.sha')
