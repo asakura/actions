@@ -35,10 +35,12 @@ jobs:
       veto: ${{ steps.veto.outputs.veto }}
       veto-description: ${{ steps.veto.outputs.description }}
       active-veto: ${{ steps.veto-comment.outputs.active }}
+      sticky: ${{ steps.sticky.outputs.sticky }}
 
     permissions:
       contents: read # check out the scripts and read the changed files at the merge base and the head
       pull-requests: read # list the files the pull request changes and find the "not reviewed" comment
+      statuses: read # read the verdict status that an earlier run posted on this commit
 
     steps:
       # The job always runs, so the required check always reports: a skipped
@@ -50,6 +52,27 @@ jobs:
         env:
           BOT: ${{ contains(fromJSON('["dependabot[bot]", "renovate[bot]"]'), github.event.pull_request.user.login) }}
         run: echo "bot=${BOT}" | tee -a "${GITHUB_OUTPUT}"
+
+      # The model's verdict is not the same on every run, so a veto of the
+      # model on this commit stands: a re-run must not turn it into a pass.
+      # A new commit is reviewed again. Only a veto of the model (or of the
+      # sweep) stands; a gate depends on the commit and on the network, and a
+      # run that failed for a network error is meant to be re-run.
+      - name: Keep an earlier veto of the model
+        id: sticky
+        if: ${{ steps.gate0.outputs.bot == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          # jq's `// empty`: a commit without a failure status has no description.
+          description=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/status" \
+            --jq '[.statuses[] | select(.context == "bump-sentinel / verdict" and .state == "failure")][0].description // empty')
+          if [[ ${description} == "Verdict, model review: "* || ${description} == "The sweep: "* ]]; then
+            echo "sticky=true" | tee -a "${GITHUB_OUTPUT}"
+            echo "::error::the model asked for human review of ${HEAD_SHA} in an earlier run; a new commit is reviewed again"
+            exit 1
+          fi
 
       - name: Check out the scripts
         if: ${{ steps.gate0.outputs.bot == 'true' }}
@@ -282,7 +305,7 @@ jobs:
   status:
     name: status
     needs: review
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.review.outputs.sticky != 'true' }}
     runs-on: ubuntu-26.04
     timeout-minutes: 5
 
