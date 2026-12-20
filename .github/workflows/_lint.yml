@@ -67,15 +67,22 @@ jobs:
           ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
           ZIZMOR_VERSION: 1.32.0
           ZIZMOR_SHA256: bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b
+          # The npm tarball of the official linux-x64 build; the script tests
+          # of bump-sentinel-bundle.py run it.
+          ESBUILD_VERSION: 0.27.2
+          ESBUILD_SHA256: 4ac0a36a8573ef6b612263661e7c77343a38789485344e1875cf33a498292310
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends shellcheck shfmt mdformat
+          sudo apt-get install -y --no-install-recommends shellcheck shfmt mdformat mypy pylint
           .github/scripts/install-binary.sh \
             "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz" \
             "${ACTIONLINT_SHA256}" actionlint actionlint "${RUNNER_TEMP}/bin"
           .github/scripts/install-binary.sh \
             "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz" \
             "${ZIZMOR_SHA256}" zizmor zizmor "${RUNNER_TEMP}/bin"
+          .github/scripts/install-binary.sh \
+            "https://registry.npmjs.org/@esbuild/linux-x64/-/linux-x64-${ESBUILD_VERSION}.tgz" \
+            "${ESBUILD_SHA256}" package/bin/esbuild esbuild "${RUNNER_TEMP}/bin"
           echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
 
       # Each check keeps its own exit status (the step turns red) and saves
@@ -176,6 +183,22 @@ jobs:
             .github/scripts/*.sh .github/scripts/tests/*.sh .github/scripts/tests/lib/*.sh 2>&1 \
             | tee "${RUNNER_TEMP}/lint/shfmt.txt"
 
+      # Python scripts are type-checked and linted like shell scripts are:
+      # every rule on, the findings fixed or disabled inline with a reason.
+      - name: mypy
+        id: mypy
+        if: ${{ !cancelled() && steps.changes.outputs.scripts == 'true' }}
+        run: |
+          mypy --strict --no-color-output --cache-dir=/dev/null .github/scripts/*.py 2>&1 \
+            | tee "${RUNNER_TEMP}/lint/mypy.txt"
+
+      - name: pylint
+        id: pylint
+        if: ${{ !cancelled() && steps.changes.outputs.scripts == 'true' }}
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 pylint --enable=all --persistent=n .github/scripts/*.py 2>&1 \
+            | tee "${RUNNER_TEMP}/lint/pylint.txt"
+
       # One file per tested script in tests/; each runs offline, prints one
       # line per check and exits 1 if any failed. All of them run, so the
       # report shows every failing check.
@@ -272,6 +295,8 @@ jobs:
           OUTCOME_DEFAULTS: ${{ steps.defaults.outcome }}
           OUTCOME_SHELLCHECK: ${{ steps.shellcheck.outcome }}
           OUTCOME_SHFMT: ${{ steps.shfmt.outcome }}
+          OUTCOME_MYPY: ${{ steps.mypy.outcome }}
+          OUTCOME_PYLINT: ${{ steps.pylint.outcome }}
           OUTCOME_TESTS: ${{ steps.tests.outcome }}
           OUTCOME_MDFORMAT: ${{ steps.mdformat.outcome }}
           OUTCOME_NIX: ${{ steps.nix.outcome }}

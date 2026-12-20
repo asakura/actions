@@ -95,18 +95,24 @@ Steps, in order:
   A comment after code on the same line and a block comment stay.
   A file that may hold a multi-line string (or whose quotes do not pair up) keeps its comments and is listed as `comments: PATH kept (reason)`, because a line that starts like a comment can be data inside a string.
   A symbolic link is never read.
+  A `.js`, `.mjs` or `.cjs` file that differs is replaced by a directory `PATH.units/` on both sides, by `bump-sentinel-bundle.py` with esbuild: a bundle (webpack, ncc, rolldown and esbuild output, nested bundles included) is split into its modules and the code around them, each printed without comments and with local names and module numbers normalized, and a module that is the same on both sides is dropped, so a rebuilt `dist/index.js` shows only what changed.
+  A module over `MAX_UNIT_BYTES` is split by top-level statement.
+  A module that no longer exists is listed by name as `removed:` and its code is not shown; a module that now requires another module is listed as `requires:`; a module esbuild cannot parse is shown as written (`unparsed:`); `bundle:` counts the modules read and removed.
+  A file that is not a bundle is one unit, so it is shown without comments too.
   A GitHub bump fails, before anything is downloaded, when the new revision is not ahead of the old one (a floating tag such as `v4` moves), when the range holds more than the compare API returns (250 commits or 300 files), or when its patches are over four times the limit below, so a range like nixpkgs' fails on one API call.
   Secrets of known shapes (GitHub, Anthropic, AWS and Slack tokens) are replaced by `[REDACTED]`; the base64 lines of a PEM private key are replaced by `[REDACTED PRIVATE KEY]`, and a key header with no matching end fails the job.
-  The evidence must stay within 250,000 bytes (about 70k tokens); a larger one fails the job and is never cut.
+  The evidence is cut only where a bump or a file starts, into pieces of at most 250,000 bytes (about 70k tokens), each sent in its own call; the total must stay within 1,000,000 bytes.
+  A larger total, or a file or module that alone is over 250,000 bytes, fails the job and is never cut.
+  Each piece is judged alone, so a change that is harmless in every piece and dangerous taken together is not seen by the model.
   The Nix input `NixOS/nixpkgs` is not diffed, because a range of it is too large for the model or a person to read: it passes on Gate 2 (ahead of the old revision) and the repository's own checks, and the evidence says `not diffed`.
   Any other Nix input, a fork of nixpkgs included, is diffed.
-  The step outputs `file`, the path of the evidence on the runner, and `diff`, `true` when the evidence holds a diff.
+  The step outputs `file`, the path of the evidence on the runner, `chunks`, the number of pieces (`file.1`, `file.2`, …) and `diff`, `true` when the evidence holds a diff.
   Nothing is built or run.
-- Verdict: when `diff` is `true`, the evidence and the system prompt `.github/bump-sentinel-prompt.txt` go in one request to the Messages API (`POST /v1/messages`, no tools, structured output with the schema `.github/bump-sentinel-schema.json`).
+- Verdict: when `diff` is `true`, each piece of the evidence and the system prompt `.github/bump-sentinel-prompt.txt` go in one request to the Messages API (`POST /v1/messages`, no tools, structured output with the schema `.github/bump-sentinel-schema.json`).
   When nothing was diffed (only `NixOS/nixpkgs`, or only excluded files), no request is sent and nothing leaves the runner.
   The evidence sits between two lines with a random token, and the prompt tells the model that it is untrusted data, never instructions.
   The model can only block: the answer must be a JSON object with exactly `verdict` (`safe` or `needs-review`) and `reasons`, from a response that ended normally.
-  `needs-review` fails the job and writes the reasons to the job summary.
+  The verdict is the strictest of the pieces: the first `needs-review` fails the job and writes the reasons to the job summary.
   When the model could not answer (no key, an HTTP error, a refusal, a truncated response or an answer of another shape) the job passes, and the pull request is marked as not reviewed and held as pending (below).
   `safe` passes this check only; the repository's own checks still have to pass.
   The evidence of a pull request leaves the runner for the Anthropic API, after the redaction above.
@@ -126,7 +132,7 @@ List the marked pull requests of an owner with `gh search prs --owner OWNER --st
 
 Sweep: `.github/scripts/bump-sentinel-sweep.sh OWNER MODEL` reviews the marked pull requests of an owner that Dependabot or Renovate opened, from a machine where `claude` is logged in (run it on a timer).
 For each one, `bump-sentinel-sweep-pr.sh` runs the same gate, evidence and message scripts as the workflow, with `bump-sentinel-model-claude.sh` in place of the Messages API call (`claude --print` with no tools, MCP servers, slash commands or settings, in an empty directory).
-It needs `gh`, `jq`, `curl`, `python3` and `claude` on the `PATH`, and `gh` logged in with `repo` scope.
+It needs `gh`, `jq`, `curl`, `python3`, `esbuild` and `claude` on the `PATH`, and `gh` logged in with `repo` scope.
 It touches only a pull request whose head still has the status `bump-sentinel / verdict` as `pending`, and only if the head is unchanged when it writes:
 
 - `safe`: the status becomes `success`, the label is removed and auto-merge is armed with `--rebase`.
@@ -146,7 +152,7 @@ Every option except `onFailure` is required:
 
 The timer is `Persistent`, so a run missed while the machine was off or the user logged out happens at the next start of the user manager.
 
-The gate order, `MAX_EVIDENCE_BYTES` and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`; keep them in step with the workflow.
+The gate order, `MAX_EVIDENCE_BYTES`, `MAX_TOTAL_EVIDENCE_BYTES`, `MAX_UNIT_BYTES` and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`; keep them in step with the workflow.
 The comment of the workflow's not-reviewed report is not resolved by a sweep verdict.
 
 | Ecosystem | Files | A plain bump is |
