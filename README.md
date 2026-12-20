@@ -76,6 +76,8 @@ Steps, in order:
   A gate's failure does not stand: it depends on the network, and a run that failed for a network error is meant to be re-run.
 - Gate 0, commits: every commit of the pull request must have a signature that GitHub verifies and an author that is `renovate[bot]`, `dependabot[bot]`, `github-actions[bot]` or a user with push access to the repository (a collaborator, which counts team members).
   Anyone who can push to a bot's branch can add commits to the pull request; unsigned ones, and ones by someone without push access, fail the job.
+  The author is a field the pusher writes and the signature is checked against the committer, so a person with push access who signs with their own key can name a bot as the author: the gate stops unsigned commits and foreign authors, not someone who already has push access.
+  A Renovate that does not sign its commits (self-hosted with `platformCommit` off) fails this gate on every pull request; turn commit signing on for it before adopting this version.
 - Gate 1, changed files: the pull request may change only manifests, lockfiles and workflow or action files (`Cargo.toml`, `Cargo.lock`, `package.json`, `package-lock.json`, `npm-shrinkwrap.json`, `yarn.lock`, `pnpm-lock.yaml`, `requirements*.txt`, `pyproject.toml`, `poetry.lock`, `uv.lock`, `go.mod`, `go.sum`, `mix.exs`, `mix.lock`, `flake.nix`, `flake.lock`, `.github/workflows/*.y*ml`, `.github/actions/*/action.y*ml`).
   Any other file fails the job.
 - Gate 1, bumps: each changed file must be modified (not added, removed or renamed) and a plain version bump, read from its contents at the merge base and at the head, so the pull request is never checked out.
