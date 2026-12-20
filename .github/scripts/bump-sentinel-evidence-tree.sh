@@ -65,7 +65,8 @@ doc_name="^${top}(LICENSE|CHANGELOG|README|COPYING)([.-][^/]*)?\$"
 by_name() {
     local path=$1
     if [[ ${path} =~ ${doc_name} ]]; then
-        echo excluded; return
+        echo excluded
+        return
     fi
     case "${ecosystem}:${path}" in
         *:*.md | *:*.markdown | *:*.rst | cargo:docs/* | cargo:doc/* | nix:docs/* | nix:doc/* | github-actions:docs/* | github-actions:doc/* | \
@@ -95,7 +96,8 @@ case "${ecosystem}" in
     nix) sources='\.nix$' loader='import[[:space:]]|readFile|callPackage' ;;
     github-actions) sources='\.(ya?ml|sh)$' loader='^[[:space:]]*(-[[:space:]]*)?(main|pre|post|run|uses):|^[[:space:]]*(source|\.)[[:space:]]|(bash|exec)[[:space:]]' ;;
     *)
-        echo "unknown ecosystem: ${ecosystem}" >&2; exit 2
+        echo "unknown ecosystem: ${ecosystem}" >&2
+        exit 2
         ;;
 esac
 while IFS= read -r -d '' path; do
