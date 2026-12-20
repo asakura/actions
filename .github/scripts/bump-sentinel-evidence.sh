@@ -63,7 +63,7 @@ if [[ -n ${sources} ]]; then
         if ! {
             echo "## ${ecosystem} ${name} ${old} -> ${new}" &&
                 "${here}/bump-sentinel-fetch-${source}.sh" "${name}" "${old}" "${new}" "${work}" &&
-                "${here}/bump-sentinel-evidence-tree.sh" "${ecosystem}" "${work}" "${MAX_UNIT_BYTES}"
+                "${here}/bump-sentinel-evidence-tree.sh" "${ecosystem}" "${name}" "${work}" "${MAX_UNIT_BYTES}"
         } >>"${raw}"; then
             echo "::error::${ecosystem} ${name} ${old} -> ${new}: the changes could not be collected; human review required"
             failed=true
