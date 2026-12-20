@@ -10,8 +10,7 @@
 #   GH_TOKEN  token that can read the repository.
 #   MAX_TOTAL_EVIDENCE_BYTES  the total evidence limit of bump-sentinel-evidence.sh.
 # One compare API call decides whether to download anything. It fails when NEW
-# is not ahead of OLD (a floating tag such as v4 moves, so its tree is not the
-# one that was pinned), when the range is more than the response holds (250
+# is not ahead of OLD, when the range is more than the response holds (250
 # commits, 300 files), and when the patches alone are over four times the
 # limit: they still hold the documentation and tests that
 # bump-sentinel-evidence-tree.sh drops, so only an obviously huge range is
