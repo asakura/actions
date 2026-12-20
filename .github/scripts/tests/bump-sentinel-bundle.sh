@@ -65,6 +65,14 @@ check "a changed runtime tail is read" \
     'bundle: b.js has 4 units, 4 before; 1 to read, 0 removed'$'\nold: tail.js \nnew: tail.js ' \
     reduce "${tmp}/base.js" "${tmp}/new.js" 250000
 
+# The runtime tail holds the entry point, which requires a module by id.
+entry="${tail} module.exports = __nccwpck_require__(100);"
+webpack "${tmp}/entry.js" "${entry}" 100 "${add}" 200 "${one}"
+webpack "${tmp}/new.js" "${entry/100/200}" 100 "${add}" 200 "${one}"
+check "a require in the tail is compared too" \
+    $'bundle: b.js has 4 units, 4 before; 0 to read, 0 removed\nrequires: b.js unit tail requires now [\'m200/\'], before [\'m100/\']\nold: \nnew: ' \
+    reduce "${tmp}/entry.js" "${tmp}/new.js" 250000
+
 # The ids are normalized, so a require of another module is a note.
 webpack "${tmp}/three.js" "${tail}" 100 "${add}" 200 "${one}" 300 "${two}"
 rewired=${add/200/300}
