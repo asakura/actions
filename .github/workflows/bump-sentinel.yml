@@ -31,6 +31,7 @@ jobs:
     # request.
     outputs:
       unreviewed: ${{ steps.verdict.outputs.unreviewed }}
+      evidence-digest: ${{ steps.upload-evidence.outputs.artifact-digest }}
       active-comment: ${{ steps.comment.outputs.active }}
       veto: ${{ steps.veto.outputs.veto }}
       veto-description: ${{ steps.veto.outputs.description }}
@@ -179,6 +180,7 @@ jobs:
       # a comment holds at most 65,536 characters, the evidence up to 1 MB. Only
       # the sweep consumes it, and only for a pull request held as pending.
       - name: Upload the evidence for the sweep
+        id: upload-evidence
         if: ${{ steps.verdict.outputs.unreviewed == 'true' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -336,15 +338,16 @@ jobs:
 
     steps:
       # failure: a gate or the model stopped the pull request. pending: the
-      # model could not answer, so the sweep or a person decides. success:
-      # nothing to stop, or the model said safe.
+      # model could not answer, so the sweep or a person decides: its URL ends
+      # in #evidence=sha256:DIGEST, the digest of the evidence artifact the
+      # sweep must read. success: nothing to stop, or the model said safe.
       - name: Post the verdict status
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           STATE: ${{ needs.review.result != 'success' && 'failure' || needs.review.outputs.unreviewed == 'true' && 'pending' || 'success' }}
           DESCRIPTION: ${{ needs.review.result != 'success' && (needs.review.outputs.veto-description || 'A gate or the model stopped this pull request') || needs.review.outputs.unreviewed == 'true' && 'The model could not review it, so the sweep or a person decides' || 'Nothing stopped this pull request' }}
-          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TARGET_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}${{ needs.review.outputs.evidence-digest && format('#evidence={0}', needs.review.outputs.evidence-digest) || '' }}
         run: >-
           gh api --method POST "repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}"
           -f state="${STATE}" -f context="bump-sentinel / verdict"
