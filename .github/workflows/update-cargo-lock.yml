@@ -1,0 +1,85 @@
+name: update-cargo-lock
+
+# Updates the transitive dependencies in Cargo.lock and opens a pull request for
+# them. The caller owns the trigger and `concurrency`; see README.md.
+on:
+  workflow_call:
+    secrets:
+      app-id:
+        description: ID of the GitHub App that opens the pull request.
+        required: true
+      app-private-key:
+        description: Private key of that App.
+        required: true
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  update-cargo-lock:
+    name: update-cargo-lock
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+
+    permissions:
+      contents: read # check out the repository and this workflow's scripts; the pull request is opened with the App token
+
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Check out the workflow's scripts
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: update-cargo-lock
+          persist-credentials: false
+          fetch-depth: 1
+
+      # A path into the checkout of this repository above, not into the caller's
+      # repository, which `$/` would name; actionlint rejects `$/` as well.
+      - name: Set up Nix
+        uses: ./update-cargo-lock/.github/actions/setup-nix # zizmor: ignore[self-repository]
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Update the transitive dependencies
+        run: nix develop --command ./update-cargo-lock/.github/scripts/cargo-update-transitive.sh
+
+      - name: Check whether Cargo.lock changed
+        id: changed
+        run: |
+          changed=true
+          git diff --quiet -- Cargo.lock && changed=false
+          echo "changed=${changed}" | tee -a "${GITHUB_OUTPUT}"
+
+      - name: Create the App token
+        id: app
+        if: ${{ steps.changed.outputs.changed == 'true' }}
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.app-id }}
+          private-key: ${{ secrets.app-private-key }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Open the pull request
+        if: ${{ steps.changed.outputs.changed == 'true' }}
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          APP_SLUG: ${{ steps.app.outputs.app-slug }}
+          BRANCH: chore/update-cargo-lock
+          BASE: ${{ github.ref_name }}
+          TITLE: "chore(cargo): update transitive dependencies in Cargo.lock"
+          BODY: Updates the transitive dependencies in Cargo.lock; direct dependencies are left as they are.
+          COMMIT_MESSAGE: "chore(cargo): update transitive dependencies in Cargo.lock"
+          FILES: '["Cargo.lock"]'
+          LABELS: '["dependencies", "automated"]'
+        run: ./update-cargo-lock/.github/scripts/open-pr.sh
