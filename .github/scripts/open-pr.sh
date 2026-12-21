@@ -54,7 +54,6 @@ git -c "user.name=${APP_SLUG}[bot]" -c "user.email=${bot_id}+${APP_SLUG}[bot]@us
     commit --message "${COMMIT_MESSAGE}"
 
 auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 --wrap=0)
-echo "::add-mask::${auth}"
 git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
     push --force origin "HEAD:refs/heads/${BRANCH}"
 
