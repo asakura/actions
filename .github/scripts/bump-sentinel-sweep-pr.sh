@@ -50,6 +50,8 @@ export PR_NUMBER=${number}
 export RUNNER_TEMP=${work}
 export GITHUB_OUTPUT=${work}/output
 export MODEL=$3
+TRUSTED_BOTS=$(printf '%s[bot]\n' "${dependency_bots[@]}" | jq -R . | jq -sc .)
+export TRUSTED_BOTS
 GH_TOKEN=$(gh auth token)
 export GH_TOKEN
 

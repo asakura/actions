@@ -12,8 +12,8 @@
 #   dependency_bots  the GitHub apps whose pull requests the workflow reviews,
 #                    by app name; their logins are "NAME[bot]" and, in a search
 #                    by author, "app/NAME".
-# The workflow cannot source this file in the expressions of its gate 0 step and
-# of its status step, so they hold the context and the two logins as literals.
+# The workflow cannot source this file in the expression of its status step, so
+# it holds the context as a literal; its input trusted-bots holds the logins.
 # shellcheck disable=SC2034 # each script that sources this file uses some of the names
 context='bump-sentinel / verdict'
 label='bump-sentinel:unreviewed'
