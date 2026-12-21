@@ -27,6 +27,15 @@ in
       description = "Model id passed to claude.";
     };
 
+    bots = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      description = ''
+        App names of the bots whose pull requests the sweep reviews, such as
+        [ "dependabot" "renovate" ]: names only, without "[bot]" or "app/".
+        Must match the caller's trusted-bots input of the workflow.
+      '';
+    };
+
     onCalendar = lib.mkOption {
       type = lib.types.listOf lib.types.str;
       description = "systemd calendar expressions on which the sweep runs.";
@@ -66,7 +75,7 @@ in
             ]
           }"
         ];
-        ExecStart = "${lib.getExe sweep} ${lib.escapeShellArg cfg.owner} ${lib.escapeShellArg cfg.model}";
+        ExecStart = "${lib.getExe sweep} ${lib.escapeShellArg cfg.owner} ${lib.escapeShellArg cfg.model} ${lib.escapeShellArg (builtins.toJSON cfg.bots)}";
       };
     };
 

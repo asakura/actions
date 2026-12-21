@@ -149,9 +149,9 @@ A job that fails before the gates run (a failed checkout, for one) writes no rep
 
 List the marked pull requests of an owner with `gh search prs --owner OWNER --state open --label "bump-sentinel:unreviewed"`.
 
-Sweep: `.github/scripts/bump-sentinel-sweep.sh OWNER MODEL` reviews the marked pull requests of an owner that Dependabot or Renovate opened, from a machine where `claude` is logged in (run it on a timer).
-Before that, `bump-sentinel-sweep-clear.sh` posts the success verdict on open pull requests that neither bot opened, when GitHub holds their runs for approval (runs are `action_required`, as for a pull request a workflow opened with `GITHUB_TOKEN`): the workflow never starts for them, so the required status would never report.
-It posts only where the base branch requires `bump-sentinel / verdict`, the author is not Dependabot or Renovate and the head has no status of that context; it never approves a run.
+Sweep: `.github/scripts/bump-sentinel-sweep.sh OWNER MODEL BOTS` reviews the marked pull requests of an owner that a bot of `BOTS` opened (a JSON array of app names such as `["dependabot","renovate"]`), from a machine where `claude` is logged in (run it on a timer).
+Before that, `bump-sentinel-sweep-clear.sh` posts the success verdict on open pull requests that no bot of `BOTS` opened, when GitHub holds their runs for approval (runs are `action_required`, as for a pull request a workflow opened with `GITHUB_TOKEN`): the workflow never starts for them, so the required status would never report.
+It posts only where the base branch requires `bump-sentinel / verdict`, the author is not a bot of `BOTS` and the head has no status of that context; it never approves a run.
 For each marked pull request, `bump-sentinel-sweep-pr.sh` runs the same gate and message scripts as the workflow, with `bump-sentinel-model-claude.sh` in place of the Messages API call (`claude --print` with no tools, MCP servers, slash commands or settings, in an empty directory).
 It does not collect the evidence again: it reads the pieces that the run which posted the `pending` status uploaded as the artifact `bump-sentinel-evidence` (kept 7 days), after checking that the run is a pull request run of the head commit and that the artifact has the sha256 digest the status's URL carries (`#evidence=sha256:DIGEST`, posted by the workflow). A `pending` status without a digest is left pending until the workflow runs again.
 A pull request whose artifact has expired is skipped; re-running the workflow uploads it again.
@@ -168,14 +168,16 @@ The module defines a user service and timer named `bump-sentinel-sweep`, so the 
 Every option except `onFailure` is required:
 
 - `services.bump-sentinel-sweep.enable`: turns the timer on.
-- `owner` and `model`: the two arguments of the script.
+- `owner` and `model`: the first two arguments of the script.
+- `bots`: the app names of the bots whose pull requests are reviewed, the third argument (as JSON). Names only, such as `[ "dependabot" "renovate" ]`, without `[bot]` or `app/`. It must match the caller's `trusted-bots`: the sweep trusts `NAME[bot]` as commit author for each name. An empty list is not rejected (the module has no assertions): the sweep then reviews nothing, and `bump-sentinel-sweep-clear.sh` fails.
 - `onCalendar`: a list of systemd calendar expressions.
 - `onFailure`: units started when a run fails; an empty list by default.
 - `gh` and `claude`: the packages put on the service's `PATH`, for example a `gh` wrapper that reads its token from a secret store.
 
 The timer is `Persistent`, so a run missed while the machine was off or the user logged out happens at the next start of the user manager.
 
-The gate order and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`, and the context and the bot list of gate 0 in `bump-sentinel-sweep-clear.sh`; keep them in step with the workflow.
+The gate order and the workflow's `context` string are repeated in `bump-sentinel-sweep-pr.sh`, and the context in `bump-sentinel-sweep-clear.sh`; keep them in step with the workflow.
+The sweep's `bots` must match the caller's `trusted-bots` (names instead of logins): the bot list of gate 0 is built from it in `bump-sentinel-sweep-pr.sh`.
 The comment of the workflow's not-reviewed report is not resolved by a sweep verdict.
 
 | Ecosystem | Files | A plain bump is |

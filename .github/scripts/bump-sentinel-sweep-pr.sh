@@ -3,10 +3,13 @@
 # Review one pull request that bump-sentinel held as pending, with Claude Code,
 # and settle its verdict status.
 #
-# Usage: bump-sentinel-sweep-pr.sh REPOSITORY NUMBER MODEL
+# Usage: bump-sentinel-sweep-pr.sh REPOSITORY NUMBER MODEL BOTS
 #   REPOSITORY  owner/name.
 #   NUMBER      pull request number.
 #   MODEL       model id passed to claude.
+#   BOTS        JSON array of the app names of the reviewed bots, such as
+#               ["dependabot","renovate"]; it must match the input trusted-bots
+#               of the workflow.
 # Needs gh (logged in, with repo scope), jq and a signed-in claude on PATH.
 # Runs on a person's machine, not on a runner.
 # Leaves the pull request alone when its status "bump-sentinel / verdict" on the
@@ -30,8 +33,8 @@
 # A pull request whose head moved while claude read it is left alone.
 set -euo pipefail
 
-if [[ $# -ne 3 ]]; then
-    echo "usage: $0 REPOSITORY NUMBER MODEL" >&2
+if [[ $# -ne 4 ]]; then
+    echo "usage: $0 REPOSITORY NUMBER MODEL BOTS" >&2
     exit 2
 fi
 
@@ -50,7 +53,7 @@ export PR_NUMBER=${number}
 export RUNNER_TEMP=${work}
 export GITHUB_OUTPUT=${work}/output
 export MODEL=$3
-TRUSTED_BOTS=$(printf '%s[bot]\n' "${dependency_bots[@]}" | jq -R . | jq -sc .)
+TRUSTED_BOTS=$(jq -c 'map(. + "[bot]")' <<<"$4")
 export TRUSTED_BOTS
 GH_TOKEN=$(gh auth token)
 export GH_TOKEN
