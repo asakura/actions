@@ -69,23 +69,22 @@ point_branch() {
 tmp_branch="${BRANCH}-tmp"
 point_branch "${tmp_branch}" "${base}"
 
-additions=()
-for file in "${files[@]}"; do
-    contents=$(base64 --wrap=0 -- "${file}")
-    additions+=("$(jq -n --arg path "${file}" --arg contents "${contents}" '{path: $path, contents: $contents}')")
-done
-
-oid=$(jq -n --arg repository "${GITHUB_REPOSITORY}" --arg branch "${tmp_branch}" \
-    --arg message "${COMMIT_MESSAGE}" --arg base "${base}" '{
+# The contents travel through pipes: a file's base64 text can exceed the limit on one
+# argument (128 KiB on Linux), which jq --arg would hit.
+oid=$(
+    for file in "${files[@]}"; do
+        base64 --wrap=0 -- "${file}" | jq -R --arg path "${file}" '{path: $path, contents: .}'
+    done | jq -s --arg repository "${GITHUB_REPOSITORY}" --arg branch "${tmp_branch}" \
+        --arg message "${COMMIT_MESSAGE}" --arg base "${base}" '{
     query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
     variables: {input: {
         branch: {repositoryNameWithOwner: $repository, branchName: $branch},
         message: {headline: $message},
         expectedHeadOid: $base,
-        fileChanges: {additions: $ARGS.positional}
+        fileChanges: {additions: .}
     }}
-}' --jsonargs "${additions[@]}" | gh api graphql --input - \
-    --jq '.data.createCommitOnBranch.commit.oid')
+}' | gh api graphql --input - --jq '.data.createCommitOnBranch.commit.oid'
+)
 
 point_branch "${BRANCH}" "${oid}"
 gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${tmp_branch}"
