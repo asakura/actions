@@ -266,3 +266,45 @@ jobs:
       app-id: ${{ secrets.APP_ID }}
       app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
 ```
+
+## update-flake-lock
+
+Reusable workflow `.github/workflows/update-flake-lock.yml`: runs `nix flake update` and opens a pull request for the updated `flake.lock`.
+When `flake.lock` differs, `.github/scripts/open-pr.sh` commits it to the branch `chore/update-flake-lock` as the App, force-pushes it and opens the pull request, or updates the open one; when it does not differ, nothing else runs.
+The pull request is opened with a GitHub App token, not the job's `GITHUB_TOKEN`: GitHub holds the workflow runs of a pull request opened with `GITHUB_TOKEN` as `action_required` until someone approves them, so its required checks never report.
+The branch is not deleted when a later run finds no change; close a pull request that is no longer needed.
+
+The App needs only Contents and Pull requests with write access, and no other permission, and is installed on the caller's repository.
+The labels `dependencies` and `automated` must exist in the caller's repository.
+
+| Secret | Required | Description |
+| ------ | -------- | ----------- |
+| `app-id` | yes | ID of the GitHub App. |
+| `app-private-key` | yes | Private key of the App. |
+
+Permissions the caller's job must grant: `contents: read` (the job checks out the repository and the scripts from this repository); it writes only with the App token.
+
+```yaml
+name: Update flake.lock
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # weekly, Monday 06:00 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-flake-lock
+  cancel-in-progress: false
+
+jobs:
+  update-flake-lock:
+    if: github.repository_owner == 'asakura'
+    permissions:
+      contents: read # the callee checks out the repository
+    uses: asakura/actions/.github/workflows/update-flake-lock.yml@<sha> # vX.Y.Z
+    secrets:
+      app-id: ${{ secrets.APP_ID }}
+      app-private-key: ${{ secrets.APP_PRIVATE_KEY }}
+```
