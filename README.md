@@ -270,6 +270,8 @@ jobs:
 ## update-flake-lock
 
 Reusable workflow `.github/workflows/update-flake-lock.yml`: runs `nix flake update` and opens a pull request for the updated `flake.lock`.
+The caller's repository must have a `flake.nix` at its root; the run fails with Nix's own error without one.
+A repository without a `flake.lock` gets a pull request that adds it.
 When `flake.lock` differs, `.github/scripts/open-pr.sh` commits it to the branch `chore/update-flake-lock` as the App, force-pushes it and opens the pull request, or updates the open one; when it does not differ, nothing else runs.
 The pull request is opened with a GitHub App token, not the job's `GITHUB_TOKEN`: GitHub holds the workflow runs of a pull request opened with `GITHUB_TOKEN` as `action_required` until someone approves them, so its required checks never report.
 The branch is not deleted when a later run finds no change; close a pull request that is no longer needed.
