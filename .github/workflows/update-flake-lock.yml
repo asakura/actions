@@ -74,7 +74,6 @@ jobs:
         if: ${{ steps.changed.outputs.changed == 'true' }}
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
-          APP_SLUG: ${{ steps.app.outputs.app-slug }}
           BRANCH: chore/update-flake-lock
           BASE: ${{ github.ref_name }}
           TITLE: "chore(flake): update flake.lock"

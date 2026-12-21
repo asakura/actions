@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Commit some files on a branch and open or update the pull request for it.
+# Commit some files on a branch through the API and open or update the pull request for it.
 #
 # Usage: open-pr.sh
 # Env:
 #   GH_TOKEN        token of a GitHub App with contents: write and pull-requests: write.
 #                   It must not be the job's GITHUB_TOKEN: a pull request opened with that
 #                   one has its workflow runs held for approval.
-#   APP_SLUG        slug of that App; the commit is authored by `<slug>[bot]`.
-#   BRANCH          branch to force-push; the workflow owns it.
+#   BRANCH          branch that holds the commit and is the head of the pull request; the
+#                   workflow owns it, and so owns the branch ${BRANCH}-tmp.
 #   BASE            branch the pull request targets.
 #   TITLE           pull request title.
 #   BODY            pull request body.
@@ -17,13 +17,16 @@
 # Runner: GITHUB_REPOSITORY.
 # Runs in the checkout of the repository, with the changes in the working tree. It
 # commits only FILES: the working tree also holds the checkout of this repository
-# that the workflow runs the script from. The push authenticates with an
-# http.extraheader because the checkout keeps no credentials. The caller runs it only
-# when FILES changed, and owns concurrency: a second run force-pushes over the first.
+# that the workflow runs the script from. The commit is created with the
+# createCommitOnBranch mutation on the temporary branch ${BRANCH}-tmp, which points at
+# the checked-out commit: GitHub signs a commit created that way by an App, and the App
+# is its author. BRANCH is then moved to the new commit in one step, so the head of an
+# open pull request goes from the old commit to the new one and the pull request is
+# never left without a diff. The caller runs it only when FILES changed, and owns
+# concurrency: two runs share the temporary branch.
 set -euo pipefail
 
 : "${GH_TOKEN:?GH_TOKEN is required}"
-: "${APP_SLUG:?APP_SLUG is required}"
 : "${BRANCH:?BRANCH is required}"
 : "${BASE:?BASE is required}"
 : "${TITLE:?TITLE is required}"
@@ -44,18 +47,48 @@ for label in "${labels[@]}"; do
     edit_labels+=(--add-label "${label}")
 done
 
-# The numeric id of the bot user is part of the noreply address that GitHub attributes
-# a commit to.
-bot_id=$(gh api "users/${APP_SLUG}[bot]" --jq .id)
+base=$(git rev-parse HEAD)
 
-git switch --force-create "${BRANCH}"
-git add -- "${files[@]}"
-git -c "user.name=${APP_SLUG}[bot]" -c "user.email=${bot_id}+${APP_SLUG}[bot]@users.noreply.github.com" \
-    commit --message "${COMMIT_MESSAGE}"
+# Point the branch $1 at the commit $2: move it when it exists, else create it.
+# matching-refs matches by prefix, so select the exact ref.
+point_branch() {
+    local exists
+    exists=$(gh api "repos/${GITHUB_REPOSITORY}/git/matching-refs/heads/$1" \
+        --jq '[.[] | select(.ref == "refs/heads/'"$1"'")] | length')
+    if [[ ${exists} -gt 0 ]]; then
+        gh api --method PATCH "repos/${GITHUB_REPOSITORY}/git/refs/heads/$1" \
+            --field sha="$2" --field force=true >/dev/null
+    else
+        gh api --method POST "repos/${GITHUB_REPOSITORY}/git/refs" \
+            --field ref="refs/heads/$1" --field sha="$2" >/dev/null
+    fi
+}
 
-auth=$(printf 'x-access-token:%s' "${GH_TOKEN}" | base64 --wrap=0)
-git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth}" \
-    push --force origin "HEAD:refs/heads/${BRANCH}"
+# A temporary branch left over from a run that failed before deleting it still exists;
+# point_branch moves it back to base.
+tmp_branch="${BRANCH}-tmp"
+point_branch "${tmp_branch}" "${base}"
+
+additions=()
+for file in "${files[@]}"; do
+    contents=$(base64 --wrap=0 -- "${file}")
+    additions+=("$(jq -n --arg path "${file}" --arg contents "${contents}" '{path: $path, contents: $contents}')")
+done
+
+oid=$(jq -n --arg repository "${GITHUB_REPOSITORY}" --arg branch "${tmp_branch}" \
+    --arg message "${COMMIT_MESSAGE}" --arg base "${base}" '{
+    query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+    variables: {input: {
+        branch: {repositoryNameWithOwner: $repository, branchName: $branch},
+        message: {headline: $message},
+        expectedHeadOid: $base,
+        fileChanges: {additions: $ARGS.positional}
+    }}
+}' --jsonargs "${additions[@]}" | gh api graphql --input - \
+    --jq '.data.createCommitOnBranch.commit.oid')
+
+point_branch "${BRANCH}" "${oid}"
+gh api --method DELETE "repos/${GITHUB_REPOSITORY}/git/refs/heads/${tmp_branch}"
 
 number=$(gh pr list --repo "${GITHUB_REPOSITORY}" --head "${BRANCH}" --base "${BASE}" --state open \
     --json number --jq '.[].number')
