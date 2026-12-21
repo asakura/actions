@@ -230,7 +230,7 @@ jobs:
 
 Reusable workflow `.github/workflows/update-cargo-lock.yml`: updates the transitive dependencies in `Cargo.lock` and opens a pull request for them.
 The caller's repository must have a `flake.nix` at its root whose default dev shell provides `cargo` and `jq`.
-It runs `cargo update` in that dev shell (`nix develop`), then puts every direct dependency of the workspace back at its locked version: a direct dependency is for a person or a dependency bot to decide.
+It runs `cargo update` in that dev shell (`nix develop`), then puts every direct dependency of the workspace back at its locked version: a direct dependency is for a person or a dependency bot to decide. A direct dependency whose locked version was yanked can't be put back: it stays updated and the step warns.
 When `Cargo.lock` differs, `.github/scripts/open-pr.sh` creates a commit with `Cargo.lock` on the temporary branch `chore/update-cargo-lock-tmp` through the GraphQL API (GitHub signs the commit and the App is its author), moves the branch `chore/update-cargo-lock` to it, so an open pull request is updated, and opens the pull request, or updates the open one; when it does not differ, nothing else runs.
 The pull request is opened with a GitHub App token, not the job's `GITHUB_TOKEN`: GitHub holds the workflow runs of a pull request opened with `GITHUB_TOKEN` as `action_required` until someone approves them, so its required checks never report.
 The branch is not deleted when a later run finds no change; close a pull request that is no longer needed.
