@@ -147,10 +147,6 @@ rm "${tmp}/pins.diff"
 pins false >"${tmp}/findings" 2>&1 || true
 check "WRITE_PINS_DIFF=false writes no diff" absent exists "${tmp}/pins.diff"
 check "and prints the same findings" 11 grep -c ' error: ' "${tmp}/findings"
-check "WRITE_PINS_DIFF must be true or false" \
-    'check-pin-comments.sh: WRITE_PINS_DIFF must be true or false, not "yes"
-[exit status 2]' \
-    pins yes
 
 # Print the error of a run without WRITE_PINS_DIFF, without the script's path.
 # shellcheck disable=SC2329 # called through check.

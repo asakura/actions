@@ -23,9 +23,8 @@
 # single word).
 # Env:
 #   WRITE_PINS_DIFF  "true" to write the suggested fixes to PINS_DIFF, "false"
-#                    not to; anything else is an error. Pass true only where
-#                    something reads the file: the suggestion plan of a pull
-#                    request.
+#                    not to. Pass true only where something reads the file:
+#                    the suggestion plan of a pull request.
 #   PINS_DIFF        file for the suggested fixes, as a unified diff with one
 #                    hunk per fixable line (shaped for diff-hunks.sh). Always
 #                    required; with WRITE_PINS_DIFF=false it is not touched.
@@ -45,13 +44,6 @@ set -euo pipefail
 
 : "${PINS_DIFF:?PINS_DIFF is required}"
 : "${WRITE_PINS_DIFF:?WRITE_PINS_DIFF is required}"
-case "${WRITE_PINS_DIFF}" in
-    true | false) ;;
-    *)
-        echo "check-pin-comments.sh: WRITE_PINS_DIFF must be true or false, not \"${WRITE_PINS_DIFF}\"" >&2
-        exit 2
-        ;;
-esac
 
 scripts=$(dirname "$0")
 work=$(mktemp -d)
