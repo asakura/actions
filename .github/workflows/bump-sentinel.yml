@@ -8,6 +8,11 @@ on:
         type: string
         required: false
         default: claude-sonnet-5-5
+      trusted-bots:
+        description: 'JSON array of the logins of the bots whose pull requests are reviewed, as ["dependabot[bot]", "renovate[bot]"]. A pull request by any other author passes Gate 0 and nothing else runs. The commit gate trusts these logins as commit authors (signed, committed by web-flow) without a collaborator check, so the caller owns the list.'
+        type: string
+        required: false
+        default: '["dependabot[bot]", "renovate[bot]"]'
     secrets:
       anthropic-api-key:
         description: Anthropic API key for the Messages API. Without it every step before the verdict runs, the verdict step ends without an answer, and the pull request is marked as not reviewed and held as pending.
@@ -51,7 +56,7 @@ jobs:
       - name: Gate 0, author
         id: gate0
         env:
-          BOT: ${{ contains(fromJSON('["dependabot[bot]", "renovate[bot]"]'), github.event.pull_request.user.login) }}
+          BOT: ${{ contains(fromJSON(inputs.trusted-bots), github.event.pull_request.user.login) }}
         run: echo "bot=${BOT}" | tee -a "${GITHUB_OUTPUT}"
 
       - name: Check out the scripts
@@ -93,6 +98,7 @@ jobs:
         env:
           PR_NUMBER: ${{ github.event.pull_request.number }}
           GH_TOKEN: ${{ github.token }}
+          TRUSTED_BOTS: ${{ inputs.trusted-bots }}
         run: bump-sentinel/.github/scripts/bump-sentinel-gate.sh "Gate 0, commits" bump-sentinel/.github/scripts/bump-sentinel-commits.sh
 
       - name: Gate 1, changed files

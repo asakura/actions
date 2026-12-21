@@ -69,12 +69,12 @@ A commit status can be pending and a check run cannot, which is why the required
 Steps, in order:
 
 - Gate 0, author: the jobs always run, so the required status always reports.
-  A pull request not authored by `dependabot[bot]` or `renovate[bot]` passes here and nothing else runs.
+  A pull request whose author is not in the input `trusted-bots` (default `dependabot[bot]` and `renovate[bot]`) passes here and nothing else runs.
 - Earlier veto: the model does not answer the same way every time, so a veto of the model (or of the sweep) on a commit stands.
   When the status `bump-sentinel / verdict` of the head is a `failure` that starts with `Verdict, model review:` or `The sweep:`, the job `review` fails at once, the job `status` does not run and the status is left as it is; a re-run cannot turn it into a pass, and a new commit is reviewed again.
   Two runs on one commit that overlap can both miss the veto of the other, so the caller sets `concurrency` with `cancel-in-progress: true` for the pull request.
   A gate's failure does not stand: it depends on the network, and a run that failed for a network error is meant to be re-run.
-- Gate 0, commits: every commit of the pull request must have a signature that GitHub verifies and an author that is `renovate[bot]`, `dependabot[bot]`, `github-actions[bot]` or a user with push access to the repository (a collaborator, which counts team members).
+- Gate 0, commits: every commit of the pull request must have a signature that GitHub verifies and an author that is `github-actions[bot]`, a login of the input `trusted-bots` or a user with push access to the repository (a collaborator, which counts team members).
   Anyone who can push to a bot's branch can add commits to the pull request; unsigned ones, and ones by someone without push access, fail the job.
   The author is a field the pusher writes and the signature is checked against the committer, so a person with push access who signs with their own key can name a bot as the author: the gate stops unsigned commits and foreign authors, not someone who already has push access.
   A Renovate that does not sign its commits (self-hosted with `platformCommit` off) fails this gate on every pull request; turn commit signing on for it before adopting this version.
@@ -191,6 +191,7 @@ The comment of the workflow's not-reviewed report is not resolved by a sweep ver
 | Input | Required | Description |
 | ----- | -------- | ----------- |
 | `model` | no | Model id for the Messages API. Default `claude-sonnet-5-5`. |
+| `trusted-bots` | no | JSON array of the logins of the bots whose pull requests are reviewed. Default `["dependabot[bot]", "renovate[bot]"]`. Gate 0, commits trusts these logins as commit authors (signed, committed by `web-flow`) without a collaborator check, which is why the caller owns the list. |
 
 | Secret | Required | Description |
 | ------ | -------- | ----------- |
